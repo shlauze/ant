@@ -1,6 +1,6 @@
 # Free-tier ANT pilot deployment
 ## Railway
-Use the existing Dockerfile and railway.json (healthcheck /api/health). One replica, stable volume mounted at the configured ANT_DATA path (/app/data). Keep encryption key and data on the same persistent volume. Set PUBLIC_URL to the Railway HTTPS origin; HOST=0.0.0.0, PORT=4173, NODE_ENV=production, TRUST_PROXY=1. Verify health and persistence before inviting users. 
+Use the existing Dockerfile and railway.json (healthcheck /api/health). One replica, stable volume mounted at the configured ANT_DATA path (/app/data). Keep encryption key and data on the same persistent volume. Set PUBLIC_URL to the Railway HTTPS origin; HOST=0.0.0.0, PORT=10000 (same target port as Railway domain; the local default is 4173), NODE_ENV=production, TRUST_PROXY=1. Verify health and persistence before inviting users. 
 Railway currently provides a trial credit; confirm the account's recurring free entitlement before the trial expires. Never enable paid add-ons without owner approval.
 
 ## Pages
