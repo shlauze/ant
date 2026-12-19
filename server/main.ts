@@ -36,6 +36,12 @@ import { webhook, deliver, telegram } from './bot.ts'
 import { sample } from './sample.ts'
 import { day, hour } from '../shared.ts'
 const publicOrigin = process.env.PUBLIC_URL ? new URL(process.env.PUBLIC_URL).origin : null
+const pagesOrigin = process.env.ANT_PAGES_ORIGIN
+  ? new URL(process.env.ANT_PAGES_ORIGIN).origin
+  : null
+if (pagesOrigin && (!pagesOrigin.startsWith('https:') || pagesOrigin !== process.env.ANT_PAGES_ORIGIN)) {
+  throw new Error('ANT_PAGES_ORIGIN must be an exact HTTPS origin')
+}
 const isHttps = Boolean(publicOrigin?.startsWith('https:'))
 const PRIVATE_PROXY_RANGES = ['loopback', 'linklocal', 'uniquelocal', '100.64.0.0/10']
 function resolveTrustProxy(raw: string | undefined, hasPublicOrigin: boolean): boolean | string[] {
@@ -119,7 +125,7 @@ app.addHook('onRequest', async (req, reply) => {
       const origin = req.headers.origin
       check(
         req.headers['x-ant'] === '1' &&
-          (!origin || origin === (publicOrigin || req.protocol + '://' + req.host)),
+          (!origin || origin === (publicOrigin || req.protocol + '://' + req.host) || origin === pagesOrigin),
         'Откройте ANT в этом браузере',
         403,
       )
