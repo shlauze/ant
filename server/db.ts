@@ -5,6 +5,7 @@ import {
   createHash,
   createHmac,
   randomBytes,
+  randomUUID,
   timingSafeEqual,
 } from 'node:crypto'
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
@@ -20,6 +21,7 @@ import type {
   NotificationPriority,
 } from '../shared.ts'
 import { runMigrations } from './migrations.ts'
+import { allowedPilotEvent, safePostHogConfig } from './posthog-policy.ts'
 export const directory = resolve(process.env.ANT_DATA || 'data')
 mkdirSync(directory, { recursive: true, mode: 0o700 })
 const configuredKey = process.env.ANT_KEY_FILE?.trim()
@@ -75,7 +77,8 @@ db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA secure_delete
  CREATE INDEX IF NOT EXISTS files_used_at ON files(used,at);
  CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at INTEGER, name TEXT, uid TEXT, target TEXT, mode TEXT, category TEXT, source TEXT);
  CREATE INDEX IF NOT EXISTS events_user ON events(uid,at);
- CREATE INDEX IF NOT EXISTS events_at ON events(at);`)
+ CREATE INDEX IF NOT EXISTS events_at ON events(at);
+ CREATE TABLE IF NOT EXISTS posthog_pilot_outbox (id TEXT PRIMARY KEY, at INTEGER NOT NULL, event TEXT NOT NULL, distinct_id TEXT NOT NULL);`)
 runMigrations(db)
 export interface Account extends Member {
   hash?: string
@@ -126,6 +129,9 @@ const lastSavedMod = new Map<string, number>()
 const stmtFileDetails = db.prepare('SELECT meta FROM files WHERE id=? AND space=? AND uid=? AND used=0')
 const stmtInsertEvent = db.prepare(
   'INSERT INTO events(at,name,uid,target,mode,category,source,props) VALUES(?,?,?,?,?,?,?,?)',
+)
+const stmtQueuePostHog = db.prepare(
+  'INSERT INTO posthog_pilot_outbox(id,at,event,distinct_id) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM posthog_pilot_outbox) < 1000',
 )
 export const stmtDeleteFile = db.prepare('DELETE FROM files WHERE id=?')
 export const stmtCheckDigest = db.prepare(
@@ -253,6 +259,13 @@ export function logEvent(
     u.source || null,
     serializedProps,
   )
+  if (
+    allowedPilotEvent(process.env.ANT_POSTHOG_MODE, u.login, name, Boolean(u.demo)) &&
+    safePostHogConfig(process.env.POSTHOG_PROJECT_TOKEN, process.env.POSTHOG_HOST || 'https://us.i.posthog.com')
+  ) {
+    // The outbox insertion is part of the same SQLite transaction as the local event.
+    stmtQueuePostHog.run(randomUUID(), Date.now(), name, signToken('posthog-pilot:' + uid))
+  }
 }
 export function audit(s: Store, actor: string, action: string, target: string, reason?: string) {
   s.logs.unshift({ at: Date.now(), actor, action, target, reason })
