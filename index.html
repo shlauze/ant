@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#090a0a" />
+    <meta name="description" content="ANT — поставьте срок, покажите результат и поддержите друзей." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ANT" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="preload"
+      href="/ant-mobile.webp"
+      as="image"
+      media="(max-width: 740px)"
+      fetchpriority="high"
+    />
+    <link rel="preload" href="/ant.webp" as="image" media="(min-width: 741px)" fetchpriority="high" />
+    <title>ANT — Держи слово</title>
+  </head>
+  <body>
+    <div id="root">
+      <main class="splash stack">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 178 41"
+          width="115"
+          height="26"
+          role="img"
+          aria-label="ANT"
+        >
+          <path
+            fill="white"
+            fill-rule="evenodd"
+            d="M0 40 35 1h16l11 39H47l-1.8-7.5H20L13.5 40Zm28-17h15L40 9ZM63 40 75 1h14l16 22.6L112 1h14l-12 39h-13L84 17 77 40ZM131 1h47l-3.5 11h-16L150 40h-15l8.5-28H127Z"
+          /></svg
+        ><span role="status" class="loader" aria-label="Загрузка"></span>
+      </main>
+    </div>
+    <script src="/early.js" async></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#090a0a" />
+    <meta
+      name="description"
+      content="ANT — не откладывай, обязуйся, сделай. Приложение личной ответственности с проверкой другом, пати и спокойными уведомлениями."
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ANT" />
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link
+      rel="preload"
+      href="/ant-mobile.webp"
+      as="image"
+      media="(max-width: 740px)"
+      fetchpriority="high"
+    />
+    <link rel="preload" href="/ant.webp" as="image" media="(min-width: 741px)" fetchpriority="high" />
+    <title>ANT — Не откладывай. Обязуйся. Сделай.</title>
+  </head>
+  <body>
+    <div class="scrollRail" aria-hidden="true"><span id="scrollBar"></span></div>
+    <header class="siteHead">
+      <div class="container navRow">
+        <a href="/about" class="brand" aria-label="ANT">
+          <img src="/ant.svg" width="94" height="22" alt="ANT" />
+        </a>
+        <nav class="navLinks" aria-label="Навигация">
+          <a href="#how" data-i18n="nav_how">Как работает</a>
+          <a href="#modes" data-i18n="nav_modes">Режимы</a>
+          <a href="#privacy" data-i18n="nav_privacy">Приватность</a>
+          <a href="#faq" data-i18n="nav_faq">Вопросы</a>
+        </nav>
+        <div class="navActions">
+          <label class="langSel">
+            <span id="langCode" aria-hidden="true">RU</span>
+            <select id="langSelect" aria-label="Язык">
+              <option value="RU">RU · Русский</option>
+              <option value="EN">EN · English</option>
+              <option value="KZ">KZ · Қазақша</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            class="iconBtn"
+            id="themeToggle"
+            aria-label="Переключить тему"
+            title="Переключить тему"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.8" />
+              <path
+                d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+          <a href="/" class="ctaSm" data-i18n="nav_open">Открыть ANT</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="heroWrap">
+        <div class="container heroGrid">
+          <div class="heroCopy reveal is-in">
+            <p class="eyebrow">
+              <span class="pulseDot" aria-hidden="true"></span>
+              <span data-i18n="hero_eyebrow">Performance Social Club · Без оплат и штрафов</span>
+            </p>
+            <h1>
+              <span data-i18n="hero_l1">Не откладывай.</span>
+              <span data-i18n="hero_l2">Обязуйся.</span>
+              <span data-i18n="hero_l3">Сделай</span><span class="dot">.</span>
+            </h1>
+            <p class="heroLead" data-i18n="hero_lead">
+              Личное приложение ответственности в браузере и Telegram. Фиксируйте обещания со сроком,
+              подтверждайте результат и держите спокойный ритм рядом со своими.
+            </p>
+            <div class="heroCtas">
+              <a href="/" class="btnPrimary">
+                <span data-i18n="hero_cta_demo">Начать бесплатно</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                  <path
+                    d="M7 17 17 7M9 7h8v8"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </a>
+              <a href="/?auth=register" class="btnSecondary" data-i18n="hero_cta_reg">Создать профиль</a>
+            </div>
+            <p class="heroFootnote" data-i18n="hero_note">
+              Демо открывается сразу без регистрации · RU, KZ, EN · Работает как PWA и в Telegram
+            </p>
+          </div>
+          <div class="heroVisual" id="heroVisual" aria-hidden="true">
+            <div class="mascotStage">
+              <picture>
+                <source srcset="/ant-mobile.webp" media="(max-width: 740px)" type="image/webp" />
+                <img src="/ant.webp" width="900" height="600" alt="" fetchpriority="high" />
+              </picture>
+            </div>
+          </div>
+        </div>
+
+        <div class="container telemetryStrip reveal">
+          <div class="telCell">
+            <span class="telLabel" data-i18n="tel_next">Ближайший срок</span>
+            <strong class="telTimer" id="liveTimer">02:34:59</strong>
+            <div class="telTrack"><i style="width: 68%"></i></div>
+          </div>
+          <div class="telCell">
+            <span class="telLabel" data-i18n="tel_week">Дисциплина недели</span>
+            <div class="telWeek">
+              <span class="done"><i></i><b>Пн</b></span>
+              <span class="done"><i></i><b>Вт</b></span>
+              <span class="done"><i></i><b>Ср</b></span>
+              <span class="done"><i></i><b>Чт</b></span>
+              <span class="done"><i></i><b>Пт</b></span>
+              <span class="today"><i></i><b>Сб</b></span>
+              <span><i></i><b>Вс</b></span>
+            </div>
+          </div>
+          <div class="telCell telParty">
+            <span class="telLabel" data-i18n="tel_party">Команда · 8 из 12</span>
+            <div class="avatarStack" aria-hidden="true">
+              <span class="av av0"></span>
+              <span class="av av1"></span>
+              <span class="av av2"></span>
+              <span class="av av3"></span>
+              <span class="av av4"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" class="band">
+        <div class="container splitBand reveal">
+          <div class="bandIntro">
+            <span class="sectionTag" data-i18n="how_tag">01 · Подход</span>
+            <h2 data-i18n="how_title">Не очередной список галочек.</h2>
+            <p data-i18n="how_sub">
+              В обычных трекерах легко сдвинуть задачу на завтра без следа. В ANT каждое обещание имеет
+              понятный срок, критерий результата и историю — но без стыда и давления.
+            </p>
+          </div>
+          <div class="editorialList">
+            <div class="edRow">
+              <span class="edNum">01</span>
+              <div>
+                <h3 data-i18n="how_1_t">Понятный срок и критерий</h3>
+                <p data-i18n="how_1_p">
+                  Задайте задачу за 30 секунд: разовая или по расписанию, с точным временем в вашем
+                  часовом поясе.
+                </p>
+              </div>
+            </div>
+            <div class="edRow">
+              <span class="edNum">02</span>
+              <div>
+                <h3 data-i18n="how_2_t">Настоящее подтверждение</h3>
+                <p data-i18n="how_2_p">
+                  Отчёт текстом, ссылкой, фото или PDF — проверяете сами, назначаете друга или работаете
+                  с партнёром.
+                </p>
+              </div>
+            </div>
+            <div class="edRow">
+              <span class="edNum">03</span>
+              <div>
+                <h3 data-i18n="how_3_t">Спокойная социальная опора</h3>
+                <p data-i18n="how_3_p">
+                  Небольшая пати 2–8 человек, групповые обязательства, челленджи 7–30 дней и поддержка
+                  без шума.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="modes" class="band">
+        <div class="container reveal">
+          <div class="bandHead">
+            <div>
+              <span class="sectionTag" data-i18n="modes_tag">02 · Режимы</span>
+              <h2 data-i18n="modes_title">Выберите уровень поддержки.</h2>
+            </div>
+            <div class="modeTabs" role="tablist" aria-label="Режимы работы ANT">
+              <button type="button" role="tab" aria-selected="true" data-mode="solo" data-i18n="m_solo">
+                Соло
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+                data-mode="friend"
+                data-i18n="m_friend"
+              >
+                Друг
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+                data-mode="party"
+                data-i18n="m_party"
+              >
+                Пати
+              </button>
+              <span class="modeRail" id="modeRail" aria-hidden="true"></span>
+            </div>
+          </div>
+
+          <div class="modePanel" id="modePanel" role="tabpanel">
+            <div class="modeMain">
+              <span class="modePill" id="modeBadge">Solo · Self Verify</span>
+              <h3 id="modeHeading">Личная дисциплина без лишнего ожидания</h3>
+              <p id="modeDesc">
+                Подтверждайте выполнение самостоятельно до дедлайна. Фото или заметка опциональны — все
+                действия сохраняются в чистой истории.
+              </p>
+              <ul class="modePoints" id="modePoints">
+                <li>Быстрое закрытие до срока без модерации</li>
+                <li>Отдельная статистика: серия, рекорд, процент в срок</li>
+                <li>Гибкая пауза на сутки без искажения истории</li>
+              </ul>
+            </div>
+            <div class="modeMeta">
+              <div class="metaLine">
+                <span data-i18n="mm_verify">Проверка</span>
+                <b id="modeVerify">Сам пользователь</b>
+              </div>
+              <div class="metaLine">
+                <span data-i18n="mm_group">Формат</span>
+                <b id="modeSize">1 человек</b>
+              </div>
+              <div class="metaLine">
+                <span data-i18n="mm_privacy">Видимость</span>
+                <b id="modePrivacy">Только я по умолчанию</b>
+              </div>
+              <div class="metaLine">
+                <span data-i18n="mm_cost">Участие</span>
+                <b data-i18n="mm_free">Бесплатно, без штрафов</b>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="privacy" class="band">
+        <div class="container splitBand reveal">
+          <div class="bandIntro">
+            <span class="sectionTag" data-i18n="priv_tag">03 · Ритм и границы</span>
+            <h2 data-i18n="priv_title">Поддерживает темп. Не нарушает личное.</h2>
+            <p data-i18n="priv_sub">
+              Уведомления уважают тихие часы и подавляются, если шаг уже сделан. Приватность
+              настраивается для каждой цели отдельно.
+            </p>
+            <div class="privacyLevels">
+              <span data-i18n="pl_1">Только я</span>
+              <span data-i18n="pl_2">Партнёр</span>
+              <span data-i18n="pl_3">Друзья</span>
+              <span data-i18n="pl_4">Пати</span>
+              <span data-i18n="pl_5">По ссылке</span>
+            </div>
+          </div>
+          <div class="rhythmCol">
+            <div class="rhythmBlock">
+              <div class="rhythmHead">
+                <span data-i18n="rh_title">Последние 14 дней</span>
+                <b data-i18n="rh_milestones">Вехи: 3 · 7 · 14 · 30 · 100</b>
+              </div>
+              <div class="heatGrid" id="heatGrid" aria-hidden="true"></div>
+            </div>
+            <div class="pushSample">
+              <div class="pushMeta">
+                <span class="pulseDot" aria-hidden="true"></span>
+                <b data-i18n="ps_title">ANT · Фокус дня</b>
+                <small>09:30</small>
+              </div>
+              <p data-i18n="ps_body">
+                Один честный шаг сегодня сильнее идеального плана на потом. Не более 1 фразы в день,
+                тихие часы соблюдаются.
+              </p>
+            </div>
+            <div class="privRules">
+              <div data-i18n="pr_1">Скрытие провалов и названий целей от других участников</div>
+              <div data-i18n="pr_2">Полная блокировка нежелательных контактов во всех разделах</div>
+              <div data-i18n="pr_3">Еженедельный отчёт с фактами и 1–2 спокойными советами</div>
+            </div>
+            <div class="antAvShowcase">
+              <span class="antAvLabel" data-i18n="av_label">Фирменные аватары ANT</span>
+              <div class="antAvRow" aria-hidden="true">
+                <span class="antAv antAv0"></span>
+                <span class="antAv antAv1"></span>
+                <span class="antAv antAv2"></span>
+                <span class="antAv antAv3"></span>
+                <span class="antAv antAv4"></span>
+                <span class="antAv antAv5"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="faq" class="band">
+        <div class="container splitBand reveal">
+          <div class="bandIntro">
+            <span class="sectionTag" data-i18n="faq_tag">04 · Вопросы</span>
+            <h2 data-i18n="faq_title">Коротко и честно о пилоте.</h2>
+          </div>
+          <div class="faqList">
+            <details>
+              <summary data-i18n="faq_1_q">Есть ли оплаты, залоги или штрафы?</summary>
+              <p data-i18n="faq_1_a">
+                Нет. На текущем этапе ANT полностью бесплатный: без подписок, денежных залогов и штрафов.
+              </p>
+            </details>
+            <details>
+              <summary data-i18n="faq_2_q">Нужен ли Telegram, чтобы пользоваться?</summary>
+              <p data-i18n="faq_2_a">
+                Нет. Приложение работает в любом современном браузере на телефоне и компьютере, а при
+                подключении бота уведомления удобно получать и в Telegram.
+              </p>
+            </details>
+            <details>
+              <summary data-i18n="faq_3_q">Кто увидит мои отчёты и провалы?</summary>
+              <p data-i18n="faq_3_a">
+                По умолчанию — только вы. Можно включить скрытие провалов, скрытие названий целей и
+                открыть доступ только партнёру, друзьям или пати.
+              </p>
+            </details>
+            <details>
+              <summary data-i18n="faq_4_q">Что будет, если я пропущу день?</summary>
+              <p data-i18n="faq_4_a">
+                Без стыда и угроз. Для серии предусмотрена заморозка 1 раз в неделю, а в челленджах —
+                отдельная заморозка, чтобы спокойно вернуться к ритму.
+              </p>
+            </details>
+            <details>
+              <summary data-i18n="faq_5_q">Как работают push-уведомления?</summary>
+              <p data-i18n="faq_5_a">
+                Запрос разрешения появляется только по вашему клику. Работают тихие часы, лимит частоты и
+                подавление напоминаний, когда дневной шаг уже выполнен.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="ctaBand reveal">
+        <div class="container ctaInner">
+          <div>
+            <img src="/ant.svg" width="84" height="19" alt="ANT" class="ctaLogo" />
+            <h2 data-i18n="cta_title">Держи слово.</h2>
+            <p data-i18n="cta_sub">
+              Попробуйте демо за секунду или создайте профиль и соберите первую пати.
+            </p>
+          </div>
+          <div class="heroCtas">
+            <a href="/" class="btnPrimary">
+              <span data-i18n="cta_open">Открыть ANT</span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                <path
+                  d="M7 17 17 7M9 7h8v8"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </a>
+            <a href="/?auth=register" class="btnSecondary" data-i18n="cta_reg">Зарегистрироваться</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="siteFoot">
+      <div class="container footRow">
+        <img src="/ant.svg" width="58" height="13" alt="ANT" />
+        <span data-i18n="foot_note">Добровольный пилот 18+. Без платежей и штрафов.</span>
+        <a href="/" data-i18n="foot_app">Перейти в приложение ↗</a>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/landing.ts"></script>
+  </body>
+</html>

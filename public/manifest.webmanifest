@@ -1,0 +1,37 @@
+{
+  "id": "/",
+  "name": "ANT — Держи слово",
+  "short_name": "ANT",
+  "lang": "ru",
+  "start_url": "/",
+  "scope": "/",
+  "theme_color": "#090a0a",
+  "background_color": "#090a0a",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Новое обязательство",
+      "short_name": "Новая цель",
+      "url": "/?new=1",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

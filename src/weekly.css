@@ -1,0 +1,413 @@
+.langPicker {
+  position: relative;
+  display: inline-flex;
+  flex-direction: row;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  min-width: 56px;
+  flex: none;
+  border: 1px solid var(--line2);
+  border-radius: 99px;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  font-weight: 680;
+  color: var(--fg);
+  background: var(--card);
+}
+.langPicker select {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  opacity: 0;
+  min-height: 100%;
+  height: 100%;
+  padding: 0;
+  font-size: 16px;
+}
+.langPicker svg {
+  color: var(--sub);
+}
+.langPicker:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.languageOptions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-block: 4px;
+}
+.languageOptions b {
+  margin-right: auto;
+  font-size: 14px;
+}
+.languageOptions button {
+  min-width: 52px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 14px;
+  font-weight: 620;
+}
+.languageOptions button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--acid);
+}
+.frequency {
+  display: grid;
+  grid-template-columns: 1fr 1.22fr;
+  background: var(--bg);
+  border: 1px solid var(--divider);
+  padding: 4px;
+  border-radius: 15px;
+  gap: 4px;
+}
+.frequency button {
+  font-weight: 610;
+  letter-spacing: -0.024em;
+  font-size: 15px;
+  color: var(--sub);
+  min-height: 42px;
+  border-radius: 11px;
+  gap: 7px;
+}
+.frequency button svg {
+  width: 18px;
+  height: 18px;
+}
+.frequency button[aria-pressed='true'] {
+  background: var(--chip);
+  color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--chip-border);
+}
+.frequency + div:not(.weekly) {
+  margin-top: -9px;
+}
+.weekly {
+  display: grid;
+  gap: 10px;
+  margin-top: -10px;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--divider);
+}
+.presetDays {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.presetDays button {
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  color: var(--sub);
+  font-weight: 550;
+  min-height: 36px;
+  padding: 0 4px;
+}
+.presetDays button[aria-pressed='true'] {
+  color: var(--green);
+}
+.weekRow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: -5px 0 4px;
+}
+.weekRow button {
+  border: 1px solid var(--line2);
+  border-radius: 15px;
+  font-weight: 630;
+  min-height: 44px;
+  background: var(--control);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.weekRow button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--acid);
+  border-color: var(--acid);
+}
+.weekly > small,
+.repeatMark {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.weekly > small svg,
+.repeatMark {
+  color: var(--green);
+}
+.weekly .clockRow {
+  font-weight: 580;
+}
+.weekly .clockRow small {
+  display: inline;
+  font-size: 12px;
+  margin-left: 8px;
+}
+.weekly .clockFields select {
+  min-height: 42px;
+}
+.seriesInfo {
+  background: var(--soft);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 6px;
+}
+.seriesInfo button {
+  justify-content: start;
+  min-height: 32px;
+  color: var(--fg);
+  font-size: 14px;
+}
+.repeating {
+  gap: 13px;
+}
+.repeating .templateHead {
+  margin-bottom: 3px;
+}
+.repeating .taskTemplates button {
+  flex-direction: row;
+  gap: 5px;
+  padding: 7px 2px;
+  font-size: 13px;
+}
+.repeating .taskTemplates .taskArt {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+.repeating .taskTemplates .taskArt svg {
+  width: 15px;
+  height: 15px;
+}
+.repeating .templateCheck {
+  display: none;
+}
+.repeating .weekly + div {
+  margin-top: -10px;
+}
+.repeating .taskSettings {
+  padding-top: 0;
+  border-top: 0;
+}
+@media (hover: hover) {
+  .weekRow button:hover,
+  .langPicker:hover {
+    border-color: var(--green);
+  }
+  .frequency button:hover,
+  .presetDays button:hover {
+    color: var(--green);
+  }
+}
+@media (max-width: 1100px) and (min-width: 741px) {
+  .topbar .user > span:nth-child(2),
+  .topbar .user > svg {
+    display: none;
+  }
+  .desktop {
+    left: 44%;
+    gap: 16px;
+  }
+  .desktop button {
+    font-size: 14px;
+  }
+  .topbar .userBlock {
+    gap: 5px;
+  }
+}
+@media (max-width: 600px) {
+  .taskHead {
+    gap: 7px;
+  }
+  .taskHead h2 {
+    font-size: clamp(18px, 5vw, 22px);
+  }
+  .taskHead .langPicker,
+  .topbar .langPicker {
+    min-width: 49px;
+    height: 35px;
+    font-size: 12px;
+    gap: 2px;
+  }
+  .frequency button {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .frequency {
+    grid-template-columns: 1fr 1.4fr;
+  }
+  .weekly .clockRow small {
+    display: block;
+    margin: 2px 0 0;
+  }
+  .weekRow {
+    gap: 5px;
+  }
+  .weekRow button {
+    border-radius: 12px;
+    min-height: 42px;
+    font-size: 14px;
+  }
+  .repeating .taskTemplates button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 0;
+    font-size: 12px;
+  }
+  .repeating .taskTemplates .taskArt {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+  .repeating .taskField {
+    gap: 6px;
+  }
+  .repeating .taskField input,
+  .repeating .taskField textarea {
+    padding: 11px 13px;
+  }
+  .repeating .taskField textarea {
+    min-height: 65px;
+  }
+  .repeating .taskLine > span,
+  .repeating .taskLine > label {
+    font-size: 16px;
+  }
+  .repeating .taskSettings {
+    gap: 6px;
+  }
+  .repeating .taskHint {
+    font-size: 13px;
+  }
+  .repeating .taskLine .taskChip:not(.categoryChip) {
+    min-height: 37px;
+  }
+  .repeating {
+    gap: 12px;
+  }
+  .weekly {
+    gap: 8px;
+    margin-top: -8px;
+    padding-bottom: 10px;
+  }
+  .weekly .clockFields select {
+    width: 59px;
+    padding: 7px 20px 7px 6px;
+  }
+  .presetDays button {
+    font-size: 13px;
+  }
+  .reviewDetails b {
+    max-width: 65%;
+  }
+  .page > .tabs {
+    flex-wrap: wrap;
+  }
+  .taskHead:has(button[aria-label]:first-child) h2 {
+    font-size: 18px;
+  }
+  .user > span:nth-child(2) {
+    max-width: 92px;
+  }
+  :lang(en) .hero h1 {
+    font-size: clamp(28px, 7.8vw, 39px);
+  }
+  :lang(kk) .hero h1 {
+    font-size: clamp(29px, 8.4vw, 41px);
+  }
+  :lang(kk) .heroContent p,
+  :lang(kk) .heroFocus {
+    max-width: min(64%, 190px);
+  }
+  :lang(kk) .deadline .verifier {
+    flex-wrap: wrap;
+  }
+  :lang(kk) .topbar .user > span:nth-child(2) {
+    max-width: 79px;
+  }
+  :lang(kk) .sectionTitle h2 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 370px) {
+  .topbar .user > span:nth-child(2) {
+    display: none;
+  }
+  .weekly .clockRow {
+    font-size: 15px;
+  }
+  .frequency button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .weekRow button {
+    font-size: 13px;
+    min-height: 38px;
+  }
+  .taskHead h2 {
+    font-size: 17px;
+  }
+  .composerDialog .taskHead {
+    gap: 5px;
+  }
+  .presetDays button {
+    font-size: 12px;
+    padding-inline: 0;
+  }
+  .taskHead:has(button[aria-label]:first-child) h2 {
+    font-size: 16px;
+  }
+  :lang(kk) .metric small {
+    font-size: 11px;
+  }
+  :lang(en) .metric small {
+    font-size: 11px;
+  }
+}
+
+.goalTools {
+  display: flex;
+  gap: 10px;
+  margin: 20px 0 10px;
+}
+.goalTools input {
+  flex: 1;
+  min-width: 0;
+}
+.goalTools select {
+  width: auto;
+  max-width: 48%;
+}
+@media (max-width: 370px) {
+  .goalTools {
+    flex-direction: column;
+  }
+  .goalTools select {
+    max-width: 100%;
+    width: 100%;
+  }
+}
+@media (max-width: 320px) {
+  .topbar .langPicker {
+    min-width: 42px;
+    height: 32px;
+    font-size: 11px;
+  }
+  .weekRow {
+    gap: 3px;
+  }
+  .weekRow button {
+    font-size: 11px;
+    min-height: 36px;
+    border-radius: 10px;
+  }
+  .frequency button {
+    font-size: 12px;
+  }
+}

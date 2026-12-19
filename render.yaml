@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: ant-commitment
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /api/health
+    disk:
+      name: ant-data
+      mountPath: /app/data
+      sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "10000"
+      - key: ANT_DATA
+        value: /app/data
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ANT_FLAGS
+        value: ff_privacy_v2,ff_friends,ff_invitations_v2,ff_self_verify,ff_party_v2,ff_accountability_partner,ff_challenges,ff_streaks_v2,ff_reactions,ff_weekly_report,ff_notifications_v2,ff_scheduler_v2,ff_analytics_v2
+      - key: PUBLIC_URL
+        sync: false
+      - key: BOT_TOKEN
+        sync: false
+      - key: BOT_NAME
+        sync: false
+      # Do NOT use generateValue: true — Render generates base64 (+/=), which fails webhook secret validation (/^[a-zA-Z0-9_-]{24,128}$/).
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: ANT_EXPERIMENT_EXCLUDED_USER_IDS
+        sync: false

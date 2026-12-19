@@ -1,0 +1,11 @@
+node_modules
+data
+qa
+.local
+StarDrift-*
+*.zip
+.env
+.env.*
+*.sqlite
+*.sqlite-*
+secret.key

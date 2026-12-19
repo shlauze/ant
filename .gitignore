@@ -1,0 +1,15 @@
+node_modules/
+dist/
+data/
+qa/
+.local/
+.env
+.env.*
+!.env.example
+*.log
+*.zip
+*.sqlite
+*.sqlite-*
+secret.key
+.DS_Store
+StarDrift-*
