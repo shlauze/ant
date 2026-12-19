@@ -34,6 +34,7 @@ import { generateWeeklyReportForUser } from './weekly-report.ts'
 import { buildAccessContext } from './social.ts'
 import { webhook, deliver, telegram } from './bot.ts'
 import { sample } from './sample.ts'
+import { flushPostHogPilot } from './posthog.ts'
 import { day, hour } from '../shared.ts'
 const publicOrigin = process.env.PUBLIC_URL ? new URL(process.env.PUBLIC_URL).origin : null
 const pagesOrigin = process.env.ANT_PAGES_ORIGIN
@@ -738,6 +739,9 @@ const jobsTimer = setInterval(() => {
   if (!isFeatureEnabled('ff_scheduler_v2')) return
   runDueJobs().catch(() => console.error('Ошибка планировщика задач'))
 }, 5000).unref()
+const posthogTimer = setInterval(() => {
+  flushPostHogPilot().catch(() => console.warn('ANT PostHog pilot flush deferred'))
+}, 60000).unref()
 const url = await app.listen({
   host: process.env.HOST || '127.0.0.1',
   port: Number(process.env.PORT || 4173),
@@ -751,6 +755,7 @@ async function shutdown() {
   clearInterval(maintainTimer)
   clearInterval(deliverTimer)
   clearInterval(jobsTimer)
+  clearInterval(posthogTimer)
   const forceExit = setTimeout(() => process.exit(1), 10000)
   forceExit.unref()
   try {
