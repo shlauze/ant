@@ -30,7 +30,7 @@ export function Admin({ props, fail, rev }: { props: Props; fail: (e: unknown) =
       .filter(
         (g) =>
           filter === 'Контракты' ||
-          (filter === 'Апелляции' && g.status === 'appeal') ||
+          (filter === 'Апелляции' && g.commitmentMode!=='financial' && g.status === 'appeal') ||
           (filter === 'Очередь' && ((g.status === 'submitted' && !g.friend) || (g.pledge?.status==='receipt_submitted' && g.pledge.beneficiaryKind==='charity'))),
       )
       .filter((g) => match(g.title + g.author.name + g.id))
@@ -280,7 +280,7 @@ export function Admin({ props, fail, rev }: { props: Props; fail: (e: unknown) =
         {filter === 'Метрики' &&
           Object.entries(data.metrics).map(([k, v]) => (
             <div key={k} className="row lined">
-              <span>{systemText(k)}</span>
+              <span>{systemText(k)}{['Выполнение с ценой слова','Выполнение без цены слова'].includes(k)&&typeof v==='string'&&v.includes('%')&&<><br/><meter aria-label={systemText(k)} min={0} max={100} value={parseInt(v,10)}/></>}</span>
               <b>{typeof v === 'string' ? systemText(v) : v}</b>
             </div>
           ))}

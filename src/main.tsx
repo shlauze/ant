@@ -447,7 +447,7 @@ function App() {
       d.me.zone,
       {
         activeCount: active.length,
-        pendingReviews: d.reviews.filter((g) => g.status === 'submitted').length,
+        pendingReviews: d.reviews.filter((g) => ['submitted','appeal'].includes(g.status)).length,
         streak,
         nextGoalTitle: active[0]?.title,
         doneToday,
