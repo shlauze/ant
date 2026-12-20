@@ -260,7 +260,7 @@ export function logEvent(
     serializedProps,
   )
   if (
-    allowedPilotEvent(process.env.ANT_POSTHOG_MODE, u.login, name, Boolean(u.demo)) &&
+    allowedPilotEvent(process.env.ANT_POSTHOG_MODE, u.login, name, Boolean(u.demo), u.id, process.env.ANT_POSTHOG_SMOKE_USER_IDS) &&
     safePostHogConfig(process.env.POSTHOG_PROJECT_TOKEN, process.env.POSTHOG_HOST || 'https://us.i.posthog.com')
   ) {
     // The outbox insertion is part of the same SQLite transaction as the local event.

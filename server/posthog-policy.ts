@@ -7,8 +7,10 @@ const EVENTS = new Set([
 ])
 const HOSTS = new Set(['https://us.i.posthog.com', 'https://eu.i.posthog.com'])
 export type PilotEvent = { id: string; at: number; event: string; distinct_id: string }
-export function allowedPilotEvent(mode: string | undefined, login: string, name: string, demo = false) {
-  return mode === 'test' && !demo && /^smoke_[a-z0-9_]{1,32}$/i.test(login) && EVENTS.has(name)
+export function allowedPilotEvent(mode: string | undefined, login: string, name: string, demo = false, uid = '', configuredIds = '') {
+  // Prefix alone is not proof of a synthetic account: a real user could choose it.
+  const approved = configuredIds.split(',').map(x => x.trim()).filter(Boolean)
+  return mode === 'test' && !demo && !!uid && approved.includes(uid) && /^smoke_[a-z0-9_]{1,32}$/i.test(login) && EVENTS.has(name)
 }
 export function safePostHogConfig(token: string | undefined, host: string | undefined) {
   return Boolean(token && /^phc_[a-zA-Z0-9_-]+$/.test(token) && host && HOSTS.has(host))
