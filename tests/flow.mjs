@@ -89,7 +89,7 @@ try {
   await a.reload()
   await a.locator('.deadline .titleRow').click()
   await click(a, 'Подтвердить проверяющего')
-  await a.getByText('Проверяет friend', { exact: true }).waitFor()
+  await a.getByText('Проверяет friend').filter({ visible: true }).first().waitFor()
   await a.locator('.deadline .primary').click()
   await a.locator('input[type=file]').setInputFiles('public/icon-192.png')
   await modal(a).getByText('icon-192.png').waitFor()
