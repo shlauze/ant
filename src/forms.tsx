@@ -30,7 +30,7 @@ import {
   type Terms,
   type FileInfo,
 } from '../shared'
-import { api, localZone, getZones, joinCode, ios, android, tg } from './api'
+import { api, localZone, getZones, joinCode, ios, android, tg, setBearerToken } from './api'
 import {
   Avatar,
   fmt,
@@ -94,7 +94,7 @@ export function Auth({
   start: string
   init?: string
   d?: Data
-  finish: () => Promise<void>
+  finish: (registered: boolean) => Promise<void>
   fail: (e: unknown) => void
   onMode?: (register: boolean) => void
 }) {
@@ -117,7 +117,7 @@ export function Auth({
       setBusy(true)
       setSocialHint('')
       try {
-        await api('auth', {
+        const res = await api<{ registered?: boolean; token?: string }>('auth', {
           action: 'telegram',
           init: tg().initData,
           zone,
@@ -127,7 +127,8 @@ export function Auth({
           name: init || 'Участник',
           source: joinCode() ? 'invite' : 'telegram',
         })
-        await finish()
+        if (res.token) setBearerToken(res.token)
+        await finish(res.registered === true)
       } catch (e) {
         fail(e)
       } finally {
@@ -162,7 +163,7 @@ export function Auth({
     setBusy(true)
     const data = Object.fromEntries(new FormData(e.currentTarget))
     try {
-      await api('auth', {
+      const res = await api<{ registered?: boolean; token?: string }>('auth', {
         ...data,
         init: init ? tg()?.initData : undefined,
         action: register ? 'register' : 'login',
@@ -170,7 +171,8 @@ export function Auth({
         accept: !!data.accept,
         source: joinCode() ? 'invite' : 'web',
       })
-      await finish()
+      if (res.token) setBearerToken(res.token)
+      await finish(res.registered === true)
     } catch (e) {
       fail(e)
     } finally {
@@ -398,7 +400,7 @@ export function Auth({
           </label>
         </>
       )}
-      <button className="primary wide authSubmit" disabled={busy}>
+      <button type="submit" className="primary wide authSubmit" disabled={busy}>
         {busy ? tr('Подождите…') : register ? tr('Начать') : tr('Войти')} <ArrowUpRight />
       </button>
       <p className="authQuote">{phrase}</p>

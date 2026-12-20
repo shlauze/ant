@@ -134,6 +134,7 @@ try {
     await page.locator('dialog[open] [name=accept]').check()
     await page.locator('dialog[open]').getByRole('button', { name: 'Начать' }).click()
     await page.locator('.user').getByText(name, { exact: true }).waitFor()
+    await page.getByTestId('push-onboarding').getByRole('button', { name: 'Не сейчас', exact: true }).click()
     await page.waitForFunction(() => !document.querySelector('dialog[open]'))
   }
 

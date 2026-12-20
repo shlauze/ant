@@ -29,6 +29,7 @@
     "test:landing": "node tests/landing.mjs",
     "test:browsers": "node tests/browsers.mjs",
     "test:responsive": "node tests/responsive.mjs",
+    "test:push-onboarding": "node tests/push-onboarding.mjs",
     "test:ui": "npm run qa && npm run test:flow && npm run test:composer && npm run test:languages && npm run test:csp && npm run test:pilot && npm run test:devices && npm run test:landing && npm run test:reliability",
     "pilot:flags": "node --env-file-if-exists=.env server/pilot.ts"
   },

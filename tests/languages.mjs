@@ -150,6 +150,7 @@ try {
   assert.equal(active.title, 'Мой проект')
   assert(active.nextDue)
   await p.keyboard.press('Escape')
+  await p.getByTestId('push-onboarding').getByRole('button', { name: 'Not now', exact: true }).click()
   await p.locator('.mobile button').nth(1).click()
   await button('Repeating').click()
   await p.getByText('Мой проект', { exact: true }).first().click()

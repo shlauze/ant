@@ -397,7 +397,8 @@ app.post('/api/auth', { config: { rateLimit: { max: 25, timeWindow: 60000 } } },
         .run(tg.key, Date.now() + hour)
       check(inserted.changes, 'Вход уже выполнен. Откройте приложение заново.', 409)
     }
-    if (b.action === 'register' || (tg && !u)) {
+    const registered = b.action === 'register' || Boolean(tg && !u)
+    if (registered) {
       check(!u, 'Этот логин уже занят', 409)
       const p = join.parse(b)
       u = {
@@ -439,7 +440,7 @@ app.post('/api/auth', { config: { rateLimit: { max: 25, timeWindow: 60000 } } },
     logEvent(s, u.id, 'visit')
     save('live', s)
     const token = createSession(reply, previous, 'live', u.id)
-    return tg ? { ok: true, token } : { ok: true }
+    return tg ? { ok: true, token, registered } : { ok: true, registered }
   })
 })
 let lastLiveTickAt = 0

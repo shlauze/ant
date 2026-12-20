@@ -169,6 +169,7 @@ try {
   assert.equal(goal.proof, 'photo')
   assert.equal(new Date(goal.due).toLocaleTimeString('ru', { timeZone: 'Asia/Almaty' }), '18:35:00')
   await page.keyboard.press('Escape')
+  await page.getByTestId('push-onboarding').getByRole('button', { name: 'Не сейчас', exact: true }).click()
   await page.getByRole('button', { name: /^Профиль ·/ }).click()
   await page.locator('dialog select').selectOption('light')
   await page.keyboard.press('Escape')
