@@ -191,3 +191,15 @@ export function projectGroupParticipantStatus(
   if (status === 'failed' && (goalHideFailure ?? ctx.ownerPrivacy.hideFailures)) return 'unmarked'
   return status
 }
+
+/** Never grants report/commitment access; receipts have their own narrow policy. */
+export function canViewPledgeReceipt(ctx: {
+  ownerId: string; recipientId: string | null; viewerId: string | null
+  viewerIsAdmin: boolean; viewerBlocked: boolean; blockedBetween: boolean; status: string
+}): boolean {
+  if (!ctx.viewerId) return false
+  if (ctx.viewerId === ctx.ownerId) return true
+  if (ctx.viewerIsAdmin && !ctx.viewerBlocked) return true
+  return !ctx.viewerBlocked && !ctx.blockedBetween && ctx.recipientId === ctx.viewerId &&
+    ['receipt_submitted','settled'].includes(ctx.status)
+}

@@ -438,9 +438,66 @@ export function runMigrations(database: DatabaseSync) {
       throw e
     }
   }
+  if (!applied.has(6)) {
+    database.exec('BEGIN IMMEDIATE')
+    try {
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS goal_pledges (
+          id TEXT PRIMARY KEY, goal_id TEXT NOT NULL UNIQUE, owner_id TEXT NOT NULL,
+          amount_kzt INTEGER NOT NULL CHECK (amount_kzt BETWEEN 100 AND 20000),
+          currency TEXT NOT NULL DEFAULT 'KZT' CHECK (currency='KZT'),
+          provider TEXT NOT NULL DEFAULT 'p2p' CHECK (provider='p2p'),
+          beneficiary_kind TEXT NOT NULL CHECK (beneficiary_kind IN ('friend','party','charity')),
+          recipient_user_id TEXT, charity_key TEXT,
+          status TEXT NOT NULL CHECK (status IN ('committed','awaiting_appeal','due','receipt_submitted','settled','released','cancelled')),
+          receipt_file_id TEXT UNIQUE, receipt_digest TEXT UNIQUE, receipt_at INTEGER, confirmed_by TEXT, settled_at INTEGER,
+          version INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+          CHECK ((beneficiary_kind='charity' AND charity_key IS NOT NULL AND recipient_user_id IS NULL)
+            OR (beneficiary_kind IN ('friend','party') AND recipient_user_id IS NOT NULL AND charity_key IS NULL)),
+          CHECK (recipient_user_id IS NULL OR recipient_user_id<>owner_id)
+        );
+        CREATE INDEX IF NOT EXISTS goal_pledges_owner ON goal_pledges(owner_id,status);
+        CREATE INDEX IF NOT EXISTS goal_pledges_recipient ON goal_pledges(recipient_user_id,status);
+        CREATE TABLE IF NOT EXISTS pledge_ledger (
+          id TEXT PRIMARY KEY, pledge_id TEXT NOT NULL, goal_id TEXT NOT NULL,
+          actor_id TEXT NOT NULL, event_type TEXT NOT NULL, amount_kzt INTEGER NOT NULL,
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS pledge_ledger_pledge ON pledge_ledger(pledge_id,created_at);
+      `)
+      const now = Date.now()
+      // Managed OFF even when a deployment uses ANT_FLAGS=all. Must be explicitly enabled.
+      database.prepare('INSERT OR IGNORE INTO feature_flags(key,enabled,rollout_pct,config_json,updated_at) VALUES(?,0,0,?,?)')
+        .run('ff_pledge_p2p', JSON.stringify({ managed: true }), now)
+      database.prepare('INSERT INTO schema_migrations(version,name,applied_at) VALUES(?,?,?)')
+        .run(6, '006_pledge_p2p', now)
+      database.exec('COMMIT')
+    } catch (e) {
+      try { database.exec('ROLLBACK') } catch {}
+      throw e
+    }
+  }
+
 }
 
 export function rollbackMigration(database: DatabaseSync, targetVersion: number) {
+  if (targetVersion < 6 && hasColumn(database, 'goal_pledges', 'id')) {
+    database.exec('BEGIN IMMEDIATE')
+    try {
+      database.exec(`
+        DROP TABLE IF EXISTS pledge_ledger;
+        DROP TABLE IF EXISTS goal_pledges;
+        DELETE FROM user_feature_overrides WHERE flag_key='ff_pledge_p2p';
+        DELETE FROM experiment_exposures WHERE experiment_id='ff_pledge_p2p';
+        DELETE FROM feature_flags WHERE key='ff_pledge_p2p';
+        DELETE FROM schema_migrations WHERE version >= 6;
+      `)
+      database.exec('COMMIT')
+    } catch (e) {
+      try { database.exec('ROLLBACK') } catch {}
+      throw e
+    }
+  }
   if (targetVersion < 5) {
     database.exec('BEGIN IMMEDIATE')
     try {

@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { launchBrowser } from './browser-launch.mjs'
+const dir = mkdtempSync(join(tmpdir(), 'ant-pledge-ui-'))
+const env = {
+  ...process.env,
+  ANT_DATA: dir,
+  ANT_FLAGS: 'all',
+  HOST: '127.0.0.1',
+  PORT: '0',
+  PUBLIC_URL: '',
+  BOT_TOKEN: '',
+  ANT_POSTHOG_MODE: 'off',
+  ANT_REMOTE_BACKUP_MODE: 'off',
+  ANT_EMAIL_MODE: 'off',
+}
+execFileSync(
+  process.execPath,
+  [
+    '--input-type=module',
+    '-e',
+    "import {setFeatureFlag} from './server/flags.ts';setFeatureFlag('ff_pledge_p2p',true)",
+  ],
+  { env },
+)
+const server = spawn(process.execPath, ['server/main.ts'], { env, stdio: ['ignore', 'pipe', 'inherit'] })
+let browser
+try {
+  const url = String((await once(server.stdout, 'data'))[0])
+    .trim()
+    .split(' ')
+    .at(-1)
+  browser = await launchBrowser(chromium)
+  const page = await browser.newPage({
+    locale: 'ru-RU',
+    timezoneId: 'Asia/Almaty',
+    viewport: { width: 1280, height: 800 },
+    reducedMotion: 'reduce',
+  })
+  page.setDefaultTimeout(10000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(url + '/?auth=register')
+  await page.locator('[name=name]').fill('Synthetic QA')
+  await page.locator('[name=login]').fill('qa_pledge_ui')
+  await page.locator('[name=password]').fill('synthetic-password-123')
+  await page.locator('[name=accept]').check()
+  await page.locator('.authDialog .authSubmit').click()
+  await page
+    .getByTestId('push-onboarding')
+    .getByRole('button', { name: 'Не сейчас', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Новое обязательство', exact: true }).last().click()
+  const box = page.getByTestId('pledge-composer')
+  await box.waitFor()
+  await box.getByRole('checkbox', { name: 'Цена слова' }).check()
+  await page.locator('#taskTitle').fill('Synthetic goal')
+  await page.locator('#taskResult').fill('A measurable result')
+  await box.getByLabel('Сумма в тенге').fill('99')
+  await box.getByLabel('Название благотворительной организации').fill('Synthetic charity')
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).last().click()
+  await box.getByText('Проверьте сумму и получателя цены слова').waitFor()
+  await box.getByLabel('Сумма в тенге').fill('1000')
+  for (const [width, height] of [
+    [1280, 800],
+    [768, 1024],
+    [390, 844],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height })
+    assert.equal(
+      await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      true,
+      'pledge box overflow at ' + width,
+    )
+    assert.equal(
+      await page.locator('.composerDialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      true,
+      'dialog overflow at ' + width,
+    )
+    await page.screenshot({ path: 'qa/pledge-' + width + '.png', animations: 'disabled' })
+  }
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).last().click()
+  await page
+    .getByText('Перевод совершается вне ANT. Залог не резервируется на банковском счёте.')
+    .waitFor()
+  const begin = page.getByRole('button', { name: 'Начать обязательство', exact: true })
+  assert.equal(await begin.isDisabled(), true)
+  await page.locator('.taskAccept input').check()
+  await begin.click()
+  const detail = page.getByTestId('pledge-detail')
+  await detail.waitFor()
+  assert.equal(await detail.getByText('Обещание зафиксировано').isVisible(), true)
+  assert.equal(
+    await page.getByRole('button', { name: 'Подтвердить выполнение', exact: true }).count(),
+    0,
+  )
+  const state = await page.request.get(url + '/api/state').then((r) => r.json())
+  assert.equal(state.mine[0].commitmentMode, 'financial')
+  assert.equal(state.mine[0].pledge.amountKzt, 1000)
+  await page.screenshot({ path: 'qa/pledge-detail.png', animations: 'disabled' })
+  assert.deepEqual(errors, [])
+  console.log('Pledge browser flow passed at 1280, 768, 390 and 320 px')
+} finally {
+  await browser?.close()
+  server.kill()
+  await once(server, 'exit')
+  rmSync(dir, { recursive: true, force: true })
+}

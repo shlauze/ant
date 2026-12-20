@@ -50,6 +50,9 @@ import {
 } from '../shared'
 import { api, localZone } from './api'
 import { fmt, type Props } from './ui'
+import { PledgeComposerSection, PledgeReviewSummary, validPledge } from './pledge'
+import type { PledgeInput } from '../shared'
+type Draft = Terms & { pledge?: PledgeInput }
 import { scheduleLabel, dayName, LanguagePicker } from './language'
 
 type Template = Pick<Terms, 'title' | 'result' | 'category' | 'proof'> & { label: string }
@@ -521,7 +524,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
   const { d, run, now, open } = props
   const zone = localZone,
     key = 'draft-' + d.me.id
-  const blank = (): Terms => {
+  const blank = (): Draft => {
     const tomorrow = shiftDateKey(dateKey(now, zone), 1)
     const dueDefault = zonedEpoch(tomorrow, '21:00', zone) ?? now + day
     return {
@@ -536,7 +539,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       repeat: undefined,
     }
   }
-  const init = (): Terms => {
+  const init = (): Draft => {
     if (base)
       return {
         ...blank(),
@@ -547,7 +550,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
         mode: base.mode,
       }
     try {
-      const stored: Terms | null = JSON.parse(localStorage.getItem(key) || 'null')
+      const stored: Draft | null = JSON.parse(localStorage.getItem(key) || 'null')
       if (
         stored &&
         typeof stored.title === 'string' &&
@@ -560,14 +563,14 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
             stored.repeat.days.every((n) => Number.isInteger(n) && n >= 1 && n <= 7) &&
             /^([01]\d|2[0-3]):[0-5]\d$/.test(stored.repeat.time)))
       ) {
-        return { ...stored, zone, shared: !!d.team && !d.me.demo && stored.shared }
+        return { ...stored, zone, shared: !!d.team && !d.me.demo && stored.shared, pledge: !stored.repeat && !d.me.demo && d.features?.ff_pledge_p2p ? stored.pledge : undefined }
       }
     } catch {}
     return blank()
   }
   const [x, set] = useState(init)
   const previousRepeat = useRef<Schedule | undefined>(x.repeat)
-  const [undo, saveUndo] = useState<Partial<Terms>>()
+  const [undo, saveUndo] = useState<Partial<Draft>>()
   const [review, showReview] = useState(
     () => sessionStorage.getItem('resume') === d.me.id && !!x.title && !!x.result,
   )
@@ -602,7 +605,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
   const badTime = x.repeat ? !first || first !== due : !validDue(x.due, now)
   function schedule(repeat?: Schedule) {
     if (repeat) previousRepeat.current = repeat
-    patch({ repeat, ...(!repeat && !validDue(x.due, now) ? { due: blank().due } : {}) })
+    patch({ repeat, ...(repeat ? { pledge: undefined } : {}), ...(!repeat && !validDue(x.due, now) ? { due: blank().due } : {}) })
   }
   const reviewer = reviewers[x.mode]
   const proof = evidence[x.proof]
@@ -619,6 +622,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       if (
         !dirty &&
         !x.repeat &&
+        !x.pledge &&
         !x.shared &&
         x.mode === (d.me.preference || 'free') &&
         x.category === 'Личное' &&
@@ -639,7 +643,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
     },
     [],
   )
-  function patch(change: Partial<Terms>) {
+  function patch(change: Partial<Draft>) {
     clearError()
     accept(false)
     setScheduleShifted(false)
@@ -689,7 +693,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
     e.preventDefault()
     if (busy) return
     validate(true)
-    if (badTitle || badResult || badTime) {
+    if (badTitle || badResult || badTime || !validPledge(x.pledge,d)) {
       if (review) {
         if (x.repeat && first > 0 && x.due !== first) {
           patch({ due: first })
@@ -722,10 +726,12 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       return
     }
     if (!agreed) return
+    const { pledge, ...baseTerms } = x
     void run(
       {
         action: 'activate',
-        terms: { ...x, title: x.title.trim(), result: x.result.trim() },
+        ...(pledge ? { pledge: { ...pledge, accepted: agreed } } : {}),
+        terms: { ...baseTerms, title: x.title.trim(), result: x.result.trim() },
         accept: agreed,
       },
       tr('Обязательство начато'),
@@ -928,6 +934,9 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   </Chip>
                 </div>
                 {x.mode === 'social' && <p className="taskHint">{tr(reviewer.detail)}</p>}
+                {!d.me.demo && d.features?.ff_pledge_p2p && !x.repeat && (
+                  <PledgeComposerSection d={d} value={x.pledge} attempted={attempted} onChange={pledge=>patch({pledge})}/>
+                )}
                 {d.team && !d.me.demo && (
                   <label className="check taskShare">
                     <input
@@ -1027,6 +1036,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   </div>
                 )}
               </div>
+              {x.pledge && <PledgeReviewSummary value={x.pledge} d={d}/>}
               <button type="button" className="editTask" onClick={() => changeStep(false)}>
                 <Pencil size={16} />
                 {tr('Изменить условия')}

@@ -214,6 +214,39 @@ export function nextDeadline(schedule: Schedule, zone: string, earliest: number)
   }
   throw new RangeError('Invalid weekly schedule')
 }
+export const PLEDGE_MIN_KZT = 100
+export const PLEDGE_MAX_KZT = 20000
+export const PLEDGE_CANCEL_MS = 15 * 60_000
+export type PledgeBeneficiary = 'friend' | 'party' | 'charity'
+export type PledgeStatus = 'committed' | 'awaiting_appeal' | 'due' | 'receipt_submitted' | 'settled' | 'released' | 'cancelled'
+export interface PledgeInput {
+  amountKzt: number
+  beneficiaryKind: PledgeBeneficiary
+  recipientUserId?: string
+  charityKey?: string
+  accepted: boolean
+}
+export interface PledgeView {
+  goalId: string
+  ownerId: string
+  ownerName: string
+  version: number
+  amountKzt: number
+  currency: 'KZT'
+  beneficiaryKind: PledgeBeneficiary
+  recipientName: string
+  status: PledgeStatus
+  cancelUntil: number
+  receiptFileId?: string
+  canSubmitReceipt: boolean
+  canConfirmReceipt: boolean
+}
+export interface UserPledgeSummary {
+  activeKzt: number
+  outstandingKzt: number
+  settledKzt: number
+  pending: PledgeView[]
+}
 export interface Terms {
   repeat?: Schedule
   title: string
@@ -291,6 +324,7 @@ export type VisibleGoal = Goal & {
   reviewer?: Person
   applicant?: Person
   titleMasked?: boolean
+  pledge?: PledgeView
 }
 export type Team = {
   id: string
@@ -645,6 +679,8 @@ export type Data = {
   reportedTargets?: string[]
   weeklyReport?: WeeklyReportView
   notificationPrefs?: NotificationPrefs
+  pledgeSummary?: UserPledgeSummary
+  pledgeReviews?: PledgeView[]
   pending?: {
     kind: 'group' | 'friend' | 'user_friend' | 'partner' | 'challenge' | 'group_commitment'
     name: string

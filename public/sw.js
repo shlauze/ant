@@ -1,4 +1,4 @@
-const version = 'ant-shell-19'
+const version = 'ant-shell-20'
 self.addEventListener('install', (e) =>
   e.waitUntil(
     (async () => {

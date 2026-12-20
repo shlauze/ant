@@ -1,5 +1,10 @@
 import { z } from 'zod'
 import {
+  createPledge, getPledgeRowByGoal, projectPledgeForViewer, getPledgeSummary,
+  getPledgeReviews, syncPledges, assertPledgeCancellation, assertIndependentReviewer,
+  submitPledgeReceipt, confirmPledgeReceipt, pledgeMetrics,
+} from './pledges.ts'
+import {
   categories,
   dateKey,
   day,
@@ -432,6 +437,7 @@ export function tick(s: Store, t: number) {
   if (tickGroupCommitments(s, t)) dirty = true
   if (tickChallenges(s, t)) dirty = true
   if (tickWeeklyReports(s, { notify }, t)) dirty = true
+  if (syncPledges(s, t, (target, body, goal) => notify(s, target, body, goal, false, t))) dirty = true
   return dirty
 }
 export function canReview(g: Goal, u: Account) {
@@ -482,7 +488,9 @@ export function view(s: Store, u: Account, code?: string, now = Date.now()): Dat
       viewerPartyIds,
       activePartnerId,
     })
-    return projectCommitmentForViewer(g, ctx, person) as VisibleGoal
+    const projected = projectCommitmentForViewer(g, ctx, person) as VisibleGoal
+    const pledge = !u.demo && g.commitmentMode === 'financial' ? projectPledgeForViewer(s, getPledgeRowByGoal(g.id), u) : undefined
+    return pledge ? { ...projected, pledge } : projected
   }
   const { hash, alerts, tg, ...me } = u
   const team = p && {
@@ -577,6 +585,7 @@ export function view(s: Store, u: Account, code?: string, now = Date.now()): Dat
       .filter((g): g is VisibleGoal => g !== null),
     flags: s.flags,
     features,
+    ...(!u.demo ? { pledgeSummary: getPledgeSummary(s,u), pledgeReviews: getPledgeReviews(s,u) } : {}),
     ...(features.ff_privacy_v2 ? { privacy: getPrivacySettings(u.id) } : {}),
     ...(features.ff_friends ? { friends: listFriends(s, u.id) } : {}),
     ...(features.ff_invitations_v2
@@ -732,6 +741,11 @@ function redeemV2Invitation(s: Store, u: Account, code: string, t: number) {
   return redeemed
 }
 export function perform(s: Store, u: Account, space: string, raw: unknown, t = Date.now()) {
+  const result = performCore(s,u,space,raw,t)
+  if (space === 'live') syncPledges(s,t,(target,body,goal)=>notify(s,target,body,goal,false,t))
+  return result
+}
+function performCore(s: Store, u: Account, space: string, raw: unknown, t: number) {
   const b = z.record(z.string(), z.unknown()).parse(raw)
   const action = str(40).parse(b.action),
     uid = u.id
@@ -746,6 +760,15 @@ export function perform(s: Store, u: Account, space: string, raw: unknown, t = D
   const admin = () => check(u.admin, 'Нужны права администратора', 403)
   const reason = () => str(600, 3).parse(b.reason)
   switch (action) {
+    case 'pledgeSubmitReceipt':
+      personal()
+      submitPledgeReceipt(s,u,space,b,t,(target,body,goal)=>notify(s,target,body,goal,false,t))
+      return
+    case 'pledgeConfirmReceipt':
+      personal()
+      check(space === 'live', 'Цена слова недоступна',403)
+      confirmPledgeReceipt(s,u,b,t,(target,body,goal)=>notify(s,target,body,goal,false,t))
+      return
     case 'language':
       u.language = z.enum(['RU', 'EN', 'KZ']).parse(b.language)
       return
@@ -844,6 +867,10 @@ export function perform(s: Store, u: Account, space: string, raw: unknown, t = D
         g.seriesId = g.id
         g.nextDue = nextDeadline(x.repeat, x.zone, x.due + 1)
       }
+      if (b.pledge !== undefined) {
+        check(space === 'live', 'Цена слова недоступна',403)
+        createPledge(s,u,g,b.pledge,t)
+      }
       record(g, uid, 'Условия приняты', undefined, t)
       if (partnerId) {
         record(g, uid, 'Назначен партнёр ответственности', undefined, t)
@@ -902,6 +929,7 @@ export function perform(s: Store, u: Account, space: string, raw: unknown, t = D
       }
       const g = s.goals.find((g) => g.invite === code && inviteUntil(g) > t)
       check(g && g.owner !== uid, 'Приглашение недоступно')
+      assertIndependentReviewer(g,uid)
       check(!isBlockedBetween(uid, g.owner), 'Приглашение недоступно', 403)
       check(!g.candidate || g.candidate === uid, 'Другой участник уже принял приглашение')
       if (g.candidate === uid) return
@@ -1409,6 +1437,7 @@ export function perform(s: Store, u: Account, space: string, raw: unknown, t = D
       own()
       check(g.candidate && g.invite && t < inviteUntil(g) && g.candidate !== uid)
       check(!isBlockedBetween(uid, g.candidate), 'Пользователь недоступен', 403)
+      assertIndependentReviewer(g,g.candidate)
       g.friend = g.candidate
       delete g.invite
       delete g.candidate
@@ -1472,6 +1501,7 @@ export function perform(s: Store, u: Account, space: string, raw: unknown, t = D
     case 'cancel':
       own()
       check(['active', 'paused', 'submitted'].includes(g.status))
+      assertPledgeCancellation(g,t)
       g.status = 'cancelled'
       delete g.invite
       delete g.candidate
@@ -1490,6 +1520,7 @@ export function perform(s: Store, u: Account, space: string, raw: unknown, t = D
       const partnerId = getActivePartnerId(uid)
       check(partnerId, 'Активный партнёр не выбран')
       check(!isBlockedBetween(uid, partnerId), 'Пользователь недоступен', 403)
+      assertIndependentReviewer(g,partnerId)
       g.friend = partnerId
       delete g.invite
       delete g.candidate
@@ -1578,6 +1609,7 @@ export function perform(s: Store, u: Account, space: string, raw: unknown, t = D
     case 'review': {
       check(g.status === 'submitted' && canReview(g, u), 'Проверка передана или уже завершена', 403)
       const peer = g.friend === uid
+      assertIndependentReviewer(g,uid)
       if (b.decision === 'yes') {
         const comment =
           typeof b.comment === 'string' && b.comment.trim()
@@ -1643,6 +1675,7 @@ export function perform(s: Store, u: Account, space: string, raw: unknown, t = D
     case 'fraud': {
       admin()
       check(uid !== g.owner)
+      assertIndependentReviewer(g,uid)
       const why = reason()
       if (action === 'resolve') {
         check(g.status === 'appeal')
@@ -1867,7 +1900,9 @@ export function adminView(s: Store, u: Account): AdminData {
   metrics['Open rate отчётов'] = ratio(wrOpen.opened, wrOpen.generated)
   const hiddenContent = listAdminHiddenContent(s)
   metrics['Скрытый контент'] = hiddenContent.length
+  Object.assign(metrics, pledgeMetrics(s,t))
   const all = gs.map((g) => ({
+    pledge: g.commitmentMode === 'financial' ? projectPledgeForViewer(s,getPledgeRowByGoal(g.id),u) : undefined,
     ...g,
     author: { name: usersById.get(g.owner)?.name || '', id: g.owner },
     submissions: [],

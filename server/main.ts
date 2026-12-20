@@ -27,6 +27,7 @@ import {
   logEvent,
 } from './db.ts'
 import { tick, view, perform, check, zone, str, adminView, notify } from './domain.ts'
+import { getPledgeRowByGoal, findPledgeByReceiptFile, projectPledgeForViewer, canAccessReceipt } from './pledges.ts'
 import { isFeatureEnabled } from './flags.ts'
 import { canViewProof } from './policy.ts'
 import { purgeOldJobs, registerJobHandler, runDueJobs } from './scheduler.ts'
@@ -552,6 +553,7 @@ app.get('/api/case/:id', async (req) =>
     const reviewer = g.friend ? s.users.find((a) => a.id === g.friend) : undefined
     return {
       ...g,
+      pledge: projectPledgeForViewer(s,getPledgeRowByGoal(g.id),u),
       invite: undefined,
       author: { name: author?.name || 'Участник удалён', id: g.owner, avatar: author?.avatar },
       reviewer: g.friend
@@ -652,10 +654,11 @@ app.get('/api/file/:id', async (req, reply) => {
     s = res.s
     u = res.u
   }
-  const g = s.goals.find((g) =>
+  const pledge = space === 'live' ? findPledgeByReceiptFile(fid) : undefined
+  const g = pledge ? s.goals.find(g=>g.id===pledge.goal_id && g.owner===pledge.owner_id) : s.goals.find((g) =>
     [...g.submissions, g.appeal].some((r) => r?.files.some((f) => f.id === fid)),
   )
-  check(g && canViewProof(g, buildAccessContext(s, u, g.owner, { goal: g })), 'Файл недоступен', 404)
+  check(g && (pledge ? canAccessReceipt(pledge,u) : canViewProof(g, buildAccessContext(s, u, g.owner, { goal: g }))), 'Файл недоступен', 404)
   const row = stmtGetFile.get(fid, space) as { body: Uint8Array; meta: string } | undefined
   check(row, 'Файл удалён', 404)
   if (u.admin) {
@@ -667,7 +670,7 @@ app.get('/api/file/:id', async (req, reply) => {
   }
   const meta = JSON.parse(open(Buffer.from(String(row.meta), 'base64'), fid).toString())
   const payload = open(Buffer.from(row.body as Uint8Array), fid)
-  reply.header('Content-Security-Policy', "default-src 'none'; sandbox").type(meta.type)
+  reply.header('Cache-Control', 'private, no-store').header('Content-Security-Policy', "default-src 'none'; sandbox").type(meta.type)
   if (meta.type === 'application/pdf')
     reply.header('Content-Disposition', 'attachment; filename=report.pdf')
   return reply.send(payload)

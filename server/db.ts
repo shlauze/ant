@@ -169,6 +169,11 @@ const stmtDeleteNotificationPrefs = db.prepare('DELETE FROM user_notification_pr
 const stmtDeleteExperimentExposures = db.prepare('DELETE FROM experiment_exposures WHERE user_id=?')
 const stmtDeleteExperimentExclusion = db.prepare('DELETE FROM experiment_exclusions WHERE user_id=?')
 export function deleteUserFoundationData(uid: string) {
+  // Account deletion removes receipt blobs and pledge records that identify either participant.
+  db.prepare('DELETE FROM files WHERE id IN (SELECT receipt_file_id FROM goal_pledges WHERE owner_id=? OR recipient_user_id=?)').run(uid, uid)
+  db.prepare('DELETE FROM pledge_ledger WHERE pledge_id IN (SELECT id FROM goal_pledges WHERE owner_id=? OR recipient_user_id=?) OR actor_id=?').run(uid, uid, uid)
+  db.prepare('DELETE FROM goal_pledges WHERE owner_id=? OR recipient_user_id=?').run(uid, uid)
+  db.prepare('UPDATE goal_pledges SET confirmed_by=NULL WHERE confirmed_by=?').run(uid)
   stmtDeletePrivacy.run(uid)
   stmtDeleteFriendships.run(uid, uid)
   stmtDeleteInvitations.run(uid)

@@ -25,6 +25,7 @@ export const FEATURE_FLAGS = [
   'ff_analytics_v2',
   'ff_blob_fs_storage',
   'ff_multi_party',
+  'ff_pledge_p2p',
   'exp_social_onboarding',
 ] as const
 
@@ -43,6 +44,7 @@ const CLIENT_FLAG_KEYS: readonly FeatureFlagKey[] = [
   'ff_weekly_report',
   'ff_notifications_v2',
   'ff_multi_party',
+  'ff_pledge_p2p',
   'exp_social_onboarding',
 ]
 
@@ -66,6 +68,7 @@ export const OVERRIDABLE_FLAGS = new Set<FeatureFlagKey>([
   'ff_weekly_report_llm',
   'ff_notifications_v2',
   'ff_multi_party',
+  'ff_pledge_p2p',
   'exp_social_onboarding',
 ])
 
@@ -86,6 +89,7 @@ export const PILOT_READY_FLAGS: readonly FeatureFlagKey[] = [
 ]
 
 export const PILOT_DISABLED_FLAGS: readonly FeatureFlagKey[] = [
+  'ff_pledge_p2p',
   'ff_multi_party',
   'ff_weekly_report_llm',
   'ff_normalized_store',
