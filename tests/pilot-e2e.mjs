@@ -1,3 +1,4 @@
+import { launchBrowser } from './browser-launch.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -7,6 +8,9 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { PILOT_READY_FLAGS } from '../server/flags.ts'
 
+// Use the same known midweek time for the server and all browser contexts.
+// Sunday-evening report finalization has its own unit and acceptance tests.
+const pilotNow = Date.parse('2026-01-07T07:00:00Z')
 const dir = mkdtempSync(join(tmpdir(), 'ant-pilot-e2e-'))
 const env = {
   ...process.env,
@@ -21,7 +25,7 @@ const env = {
 
 execFileSync(process.execPath, ['server/pilot.ts'], { env })
 
-const server = spawn(process.execPath, ['server/main.ts'], {
+const server = spawn(process.execPath, ['--import', './tests/pilot-clock.mjs', 'server/main.ts'], {
   env,
   stdio: ['ignore', 'pipe', 'inherit'],
 })
@@ -34,7 +38,7 @@ try {
     .at(-1)
   assert.ok(url && url.startsWith('http://127.0.0.1:'), 'Failed to bind staging server')
 
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] })
+  browser = await launchBrowser(chromium)
   const errors = []
 
   const attachMonitors = (page, label) => {
@@ -130,6 +134,7 @@ try {
     await page.locator('dialog[open] [name=accept]').check()
     await page.locator('dialog[open]').getByRole('button', { name: 'Начать' }).click()
     await page.locator('.user').getByText(name, { exact: true }).waitFor()
+    await page.getByTestId('push-onboarding').getByRole('button', { name: 'Не сейчас', exact: true }).click()
     await page.waitForFunction(() => !document.querySelector('dialog[open]'))
   }
 
@@ -152,6 +157,7 @@ try {
   const pageA = await ctxA.newPage()
   const pageB = await ctxB.newPage()
   const pageC = await ctxC.newPage()
+  for (const page of [pageA, pageB, pageC]) await page.clock.setFixedTime(pilotNow)
   pageA.setDefaultTimeout(7000)
   pageB.setDefaultTimeout(7000)
   pageC.setDefaultTimeout(7000)
@@ -449,7 +455,7 @@ try {
     exclRow.getByRole('button', { name: 'Вернуть' }).click(),
   ])
   await pageA.getByText('Возвращён в аналитику A/B').waitFor()
-  assert.equal(await pageA.locator('.row.lined', { hasText: userBId }).count(), 0)
+  await pageA.locator('.row.lined', { hasText: userBId }).waitFor({ state: 'detached' })
 
   // Toggle rollout to 10 -> 50 and verify User C assignment never flipped across reloads
   await saveSplit(10)

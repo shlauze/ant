@@ -72,11 +72,9 @@ import { LanguagePicker, useLanguage } from './language'
 import {
   isPushEnabled,
   maybeSendDailyMotivation,
-  notificationPermission,
-  requestPushPermission,
-  sendMotivationalNotification,
 } from './push'
 import { dateKey } from '../shared'
+const PushOnboarding = lazy(() => import('./push-onboarding').then((m) => ({ default: m.PushOnboarding })))
 const pages = [
   ['home', 'Главная', House],
   ['goals', 'Цели', Flag],
@@ -89,6 +87,7 @@ const titles: Record<string, string> = {
   login: 'Вход в ANT',
   register: 'Личный профиль',
   notifications: 'Уведомления',
+  pushOnboarding: 'Настройка уведомлений',
   new: 'Новое обязательство',
   detail: 'Обязательство',
   submit: 'Отправить отчёт',
@@ -128,7 +127,8 @@ function App() {
     [theme, changeTheme] = useState(localStorage.getItem('ant.theme') || 'dark'),
     [caseData, readCase] = useState<VisibleGoal>(),
     [setup, setSetup] = useState(''),
-    [adminRev, bumpAdmin] = useState(0)
+    [adminRev, bumpAdmin] = useState(0),
+    [pendingPushUser, setPendingPushUser] = useState('')
   const d = useMemo(() => rawData && localizedDemo(rawData, language), [rawData, language])
   const syncedLang = useRef<{ id: string; lang?: string }>({ id: '' })
   useEffect(() => {
@@ -182,6 +182,19 @@ function App() {
     if (name === 'login' || name === 'register') setAuthTitle(name)
     show({ name, id })
   }
+  // A server-confirmed new account is eligible exactly once. Preserve an active
+  // invitation or resumed draft, and show the guide once that dialog is closed.
+  useEffect(() => {
+    if (!d || d.me.demo || modal.name) return
+    const user = d.me.id
+    const key = 'ant.push.onboarding.' + user
+    let pending = pendingPushUser === user
+    try { pending ||= localStorage.getItem(key) === 'pending' } catch {}
+    if (!pending) return
+    try { localStorage.setItem(key, 'seen') } catch {}
+    setPendingPushUser('')
+    open('pushOnboarding')
+  }, [d?.me.id, d?.me.demo, modal.name, pendingPushUser])
   const go = (p: Page) => {
     close()
     pageSet(p)
@@ -498,7 +511,7 @@ function App() {
       wait(false)
     }
   }
-  const authDone = async () => {
+  const authDone = async (registered: boolean) => {
     const previous = ref.current?.me.id
     stateEtag.current = ''
     const state = await refresh()
@@ -516,6 +529,10 @@ function App() {
     } else if (resume === 'party') go('party')
     else link(state)
     after.current = ''
+    if (registered && !state.me.demo) {
+      try { localStorage.setItem('ant.push.onboarding.' + state.me.id, 'pending') } catch {}
+      setPendingPushUser(state.me.id)
+    }
     say(tr('Вы вошли в ANT'))
   }
   async function logout() {
@@ -681,7 +698,7 @@ function App() {
       {name && (
         <Sheet
           custom={name === 'new'}
-          className={['login', 'register'].includes(name) ? 'authDialog' : undefined}
+          className={['login', 'register'].includes(name) ? 'authDialog' : name === 'pushOnboarding' ? 'pushOnboardingDialog' : undefined}
           key={(['login', 'register'].includes(name) ? 'auth' : name) + id}
           title={
             ['login', 'register'].includes(name)
@@ -781,20 +798,11 @@ function App() {
               ) : (
                 <p>{tr('Это обязательство недоступно.')}</p>
               ))}
+            {name === 'pushOnboarding' && <PushOnboarding close={close} />}
             {name === 'notifications' && (
               <>
-                {notificationPermission() !== 'unsupported' && !isPushEnabled() && (
-                  <button
-                    type="button"
-                    className="secondary wide"
-                    onClick={async () => {
-                      const perm = await requestPushPermission()
-                      if (perm === 'granted') {
-                        await sendMotivationalNotification(language, { tag: 'ant-welcome' })
-                        say(tr('Уведомления в браузере включены'))
-                      }
-                    }}
-                  >
+                {!isPushEnabled() && (
+                  <button type="button" className="secondary wide" onClick={() => open('pushOnboarding')}>
                     <Bell size={17} />
                     {tr('Включить push-уведомления')}
                   </button>

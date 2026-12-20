@@ -1,3 +1,4 @@
+import { launchBrowser } from './browser-launch.mjs'
 import { chromium } from 'playwright-core'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -21,7 +22,7 @@ try {
     .trim()
     .split(' ')
     .at(-1)
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] })
+  browser = await launchBrowser(chromium)
   const pageError = []
   const click = (p, name) =>
     p
@@ -41,6 +42,7 @@ try {
     await p.locator('[name=password]').fill('test-pass-' + login)
     await p.locator('[name=accept]').check()
     await click(p, 'Начать')
+    await p.getByTestId('push-onboarding').getByRole('button', { name: 'Не сейчас', exact: true }).click()
     await p.getByText('Всё начинается с обещания').waitFor()
     return p
   }
@@ -87,7 +89,7 @@ try {
   await a.reload()
   await a.locator('.deadline .titleRow').click()
   await click(a, 'Подтвердить проверяющего')
-  await a.getByText('Проверяет friend').waitFor()
+  await a.getByText('Проверяет friend').filter({ visible: true }).first().waitFor()
   await a.locator('.deadline .primary').click()
   await a.locator('input[type=file]').setInputFiles('public/icon-192.png')
   await modal(a).getByText('icon-192.png').waitFor()

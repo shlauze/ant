@@ -2804,6 +2804,15 @@ body:has(dialog[open]) {
 /* Auth UX/UI, linked accounts & push notifications */
 .authDialog {
   width: 472px;
+  /* The mobile sheet rule removes dialog max-width: keep auth inside even
+     a 280px foldable cover, without changing the desktop design. */
+  max-width: calc(100vw - 32px);
+}
+@media (max-width: 740px) {
+  .authDialog {
+    width: 100%;
+    max-width: 100%;
+  }
 }
 .authForm {
   gap: 14px;

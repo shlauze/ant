@@ -1,3 +1,4 @@
+import { launchBrowser } from './browser-launch.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
@@ -137,7 +138,7 @@ try {
     .trim()
     .split(' ')
     .at(-1)
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] })
+  browser = await launchBrowser(chromium)
 
   for (const p of PROFILES) {
     const ctx = await browser.newContext({

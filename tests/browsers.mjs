@@ -1,3 +1,4 @@
+import { launchBrowser, isKnownWebKitViewportWarning } from './browser-launch.mjs'
 import { chromium, firefox, webkit } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -31,9 +32,7 @@ try {
   for (const engine of engines) {
     let browser
     try {
-      browser = await engine.launch(
-        engine === chromium ? { channel: 'chrome', args: ['--no-sandbox'] } : {},
-      )
+      browser = await launchBrowser(engine)
       const page = await browser.newPage({
         viewport: { width: 390, height: 844 },
         reducedMotion: 'reduce',
@@ -41,9 +40,11 @@ try {
       })
       page.setDefaultTimeout(6000)
       const errors = []
+      const expectedWarnings = []
       page.on('pageerror', (e) => errors.push(e.message))
       page.on('console', (e) => {
-        if (e.type() === 'error') errors.push(e.text())
+        if (isKnownWebKitViewportWarning(engine, e.text())) expectedWarnings.push(e.text())
+        else if (e.type() === 'error') errors.push(e.text())
       })
       await page.goto(baseUrl + '/')
       await page.locator('.hero').waitFor()
@@ -75,6 +76,7 @@ try {
       results.push({
         engine: engine.name(),
         status: 'passed',
+        expectedWarnings,
         checks:
           'Search, empty search, sorting, RU/EN/KZ, widths 320/390/768/1440, recurring days, draft restore, console',
       })

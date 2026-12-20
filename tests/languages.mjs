@@ -1,3 +1,4 @@
+import { launchBrowser } from './browser-launch.mjs'
 import { chromium } from 'playwright-core'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -16,7 +17,7 @@ try {
     .trim()
     .split(' ')
     .at(-1)
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] })
+  browser = await launchBrowser(chromium)
   const p = await browser.newPage({
     locale: 'ru-RU',
     timezoneId: 'Asia/Almaty',
@@ -149,6 +150,7 @@ try {
   assert.equal(active.title, 'Мой проект')
   assert(active.nextDue)
   await p.keyboard.press('Escape')
+  await p.getByTestId('push-onboarding').getByRole('button', { name: 'Not now', exact: true }).click()
   await p.locator('.mobile button').nth(1).click()
   await button('Repeating').click()
   await p.getByText('Мой проект', { exact: true }).first().click()

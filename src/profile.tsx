@@ -381,6 +381,10 @@ export function Profile({
               ? tr('Серверные фоновые пуши готовы (VAPID настроен).')
               : tr('Фоновая доставка на закрытой вкладке требует VAPID-ключей на HTTPS-сервере.')}
           </small>
+          <button type="button" className="secondary wide" onClick={() => open('pushOnboarding')}>
+            <Bell size={15} />
+            {tr('Инструкция по уведомлениям')}
+          </button>
           {pushStatus && <small role="status">{pushStatus}</small>}
         </div>
       </details>

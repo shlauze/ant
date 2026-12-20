@@ -1,0 +1,138 @@
+.pushOnboardingDialog {
+  width: 470px;
+  max-width: calc(100vw - 32px);
+}
+.pushOnboarding {
+  gap: 16px;
+}
+.pushOnboardingIntro {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.pushOnboardingIntro > div {
+  flex: 1;
+  min-width: 0;
+}
+.pushOnboardingIntro h3 {
+  font-size: clamp(19px, 5vw, 23px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.pushOnboardingIntro p {
+  margin-top: 6px;
+  color: var(--sub);
+  font-size: 14px;
+}
+.pushOnboardingMark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 54px;
+  height: 54px;
+  border-radius: 17px;
+  background: var(--dim);
+  color: var(--green);
+}
+.pushOnboardingBenefits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.pushOnboardingBenefits span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--fg);
+}
+.pushOnboardingBenefits svg {
+  flex: none;
+  color: var(--green);
+}
+.pushOnboardingGuide {
+  padding: 14px;
+  border: 1px solid var(--line2);
+  background: var(--soft);
+  border-radius: 14px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.pushOnboardingGuide b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.pushOnboardingGuide b svg {
+  flex: none;
+  color: var(--green);
+}
+.pushOnboardingGuide p,
+.pushOnboardingGuide li {
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.pushOnboardingGuide ol {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
+.pushOnboardingGuide li > svg {
+  display: inline-block;
+  vertical-align: text-bottom;
+  margin-right: 6px;
+  color: var(--green);
+}
+.pushOnboardingGuide li > span {
+  overflow-wrap: anywhere;
+}
+.pushOnboardingFootnote,
+.pushOnboarding > small {
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.pushOnboardingStatus {
+  font-size: 13px;
+  color: var(--green);
+}
+.pushOnboardingActions {
+  display: grid;
+  gap: 8px;
+}
+.pushOnboardingActions button {
+  min-height: 46px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 740px) {
+  .pushOnboardingDialog {
+    width: 100%;
+    max-width: 100%;
+  }
+  .pushOnboardingDialog .sheetBody {
+    padding-left: max(18px, env(safe-area-inset-left));
+    padding-right: max(18px, env(safe-area-inset-right));
+  }
+}
+@media (max-width: 320px) {
+  .pushOnboardingIntro {
+    gap: 9px;
+  }
+  .pushOnboardingMark {
+    flex-basis: 42px;
+    height: 42px;
+    border-radius: 12px;
+  }
+  .pushOnboardingMark svg {
+    width: 23px;
+    height: 23px;
+  }
+  .pushOnboardingGuide {
+    padding: 11px;
+  }
+}

@@ -1,3 +1,4 @@
+import { launchBrowser } from './browser-launch.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { spawn } from 'node:child_process'
@@ -16,7 +17,7 @@ try {
     .trim()
     .split(' ')
     .at(-1)
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] })
+  browser = await launchBrowser(chromium)
   const page = await browser.newPage({
     locale: 'ru-RU',
     timezoneId: 'Asia/Almaty',
@@ -168,6 +169,7 @@ try {
   assert.equal(goal.proof, 'photo')
   assert.equal(new Date(goal.due).toLocaleTimeString('ru', { timeZone: 'Asia/Almaty' }), '18:35:00')
   await page.keyboard.press('Escape')
+  await page.getByTestId('push-onboarding').getByRole('button', { name: 'Не сейчас', exact: true }).click()
   await page.getByRole('button', { name: /^Профиль ·/ }).click()
   await page.locator('dialog select').selectOption('light')
   await page.keyboard.press('Escape')

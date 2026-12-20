@@ -1,3 +1,4 @@
+import { launchBrowser } from './browser-launch.mjs'
 import { chromium, devices } from 'playwright-core'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -28,7 +29,7 @@ try {
       .trim()
       .split(' ')
       .at(-1)
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] })
+  browser = await launchBrowser(chromium)
   const page = await browser.newPage({ locale: 'ru-RU', bypassCSP: true, reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.route(
