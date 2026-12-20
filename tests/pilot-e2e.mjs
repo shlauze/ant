@@ -1,3 +1,4 @@
+import { launchBrowser } from './browser-launch.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -34,7 +35,7 @@ try {
     .at(-1)
   assert.ok(url && url.startsWith('http://127.0.0.1:'), 'Failed to bind staging server')
 
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] })
+  browser = await launchBrowser(chromium)
   const errors = []
 
   const attachMonitors = (page, label) => {

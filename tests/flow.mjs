@@ -1,3 +1,4 @@
+import { launchBrowser } from './browser-launch.mjs'
 import { chromium } from 'playwright-core'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -21,7 +22,7 @@ try {
     .trim()
     .split(' ')
     .at(-1)
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] })
+  browser = await launchBrowser(chromium)
   const pageError = []
   const click = (p, name) =>
     p

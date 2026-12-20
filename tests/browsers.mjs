@@ -1,3 +1,4 @@
+import { launchBrowser } from './browser-launch.mjs'
 import { chromium, firefox, webkit } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -31,9 +32,7 @@ try {
   for (const engine of engines) {
     let browser
     try {
-      browser = await engine.launch(
-        engine === chromium ? { channel: 'chrome', args: ['--no-sandbox'] } : {},
-      )
+      browser = await launchBrowser(engine)
       const page = await browser.newPage({
         viewport: { width: 390, height: 844 },
         reducedMotion: 'reduce',

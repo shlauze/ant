@@ -1,3 +1,4 @@
+import { launchBrowser } from './browser-launch.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { spawn } from 'node:child_process'
@@ -16,7 +17,7 @@ try {
     .trim()
     .split(' ')
     .at(-1)
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] })
+  browser = await launchBrowser(chromium)
   const page = await browser.newPage({
     locale: 'ru-RU',
     timezoneId: 'Asia/Almaty',
