@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium, firefox, webkit } from 'playwright-core'
-import { launchBrowser } from './browser-launch.mjs'
+import { launchBrowser, isKnownWebKitViewportWarning } from './browser-launch.mjs'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -73,10 +73,14 @@ try {
         const page = await context.newPage()
         page.setDefaultTimeout(8000)
         const errors = []
+        const expectedWarnings = []
         const failures = []
         let step = 'load'
         page.on('pageerror', (e) => errors.push(e.message))
-        page.on('console', (e) => { if (e.type() === 'error') errors.push(e.text()) })
+        page.on('console', (e) => {
+          if (isKnownWebKitViewportWarning(engine, e.text())) expectedWarnings.push(e.text())
+          else if (e.type() === 'error') errors.push(e.text())
+        })
         const check = async (label) => {
           step = label
           // Compare against the CSS viewport configured by the test, not
@@ -88,7 +92,7 @@ try {
             }
             const rect = (el) => {
               const r = el.getBoundingClientRect()
-              return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width }
+              return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }
             }
             const dialogs = [...document.querySelectorAll('dialog[open]')].filter(visible).map(rect)
             const navigation = [...document.querySelectorAll('header .topbar, header .userBlock, nav.mobile, nav.desktop')].filter(visible).map(rect)
@@ -98,11 +102,13 @@ try {
             failures.push(`${label}: document overflow ${geometry.scrollWidth}/${geometry.innerWidth} > ${width}`)
           }
           for (const d of geometry.dialogs) {
+            if (d.scrollWidth > d.clientWidth + 1) failures.push(`${label}: dialog content overflow ${d.scrollWidth} > ${d.clientWidth}`)
             if (d.left < -1 || d.right > width + 1 || d.top < -1 || d.bottom > height + 1) {
               failures.push(`${label}: dialog outside viewport ${JSON.stringify(d)}`)
             }
           }
           for (const n of geometry.navigation) {
+            if (n.scrollWidth > n.clientWidth + 1) failures.push(`${label}: nav content overflow ${n.scrollWidth} > ${n.clientWidth}`)
             if (n.left < -1 || n.right > width + 1) failures.push(`${label}: nav outside viewport ${JSON.stringify(n)}`)
           }
         }
@@ -171,7 +177,7 @@ try {
         } finally {
           const status = failures.length ? 'failed' : 'passed'
           if (failures.length) await page.screenshot({ path: `qa/responsive-${engine.name()}-${name}.png` }).catch(() => {})
-          results.push({ engine: engine.name(), profile: name, width, height, status, failures })
+          results.push({ engine: engine.name(), profile: name, width, height, status, failures, expectedWarnings })
           console.log(`${engine.name()} ${name} ${width}x${height}: ${status}${failures.length ? ` — ${failures.join('; ')}` : ''}`)
           await context.close()
         }

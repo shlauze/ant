@@ -13,3 +13,11 @@ export async function launchBrowser(engine) {
     ...(executablePath ? { executablePath } : channel ? { channel } : {}),
   })
 }
+
+// Chromium uses interactive-widget=resizes-content for the on-screen keyboard.
+// WebKit intentionally ignores that optional viewport hint. Record the exact
+// expected diagnostic separately; unrelated console and page errors still fail.
+export function isKnownWebKitViewportWarning(engine, message) {
+  return engine.name() === 'webkit' &&
+    message === 'Viewport argument key "interactive-widget" not recognized and ignored.'
+}

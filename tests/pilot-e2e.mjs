@@ -8,6 +8,9 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { PILOT_READY_FLAGS } from '../server/flags.ts'
 
+// Use the same known midweek time for the server and all browser contexts.
+// Sunday-evening report finalization has its own unit and acceptance tests.
+const pilotNow = Date.parse('2026-01-07T07:00:00Z')
 const dir = mkdtempSync(join(tmpdir(), 'ant-pilot-e2e-'))
 const env = {
   ...process.env,
@@ -22,7 +25,7 @@ const env = {
 
 execFileSync(process.execPath, ['server/pilot.ts'], { env })
 
-const server = spawn(process.execPath, ['server/main.ts'], {
+const server = spawn(process.execPath, ['--import', './tests/pilot-clock.mjs', 'server/main.ts'], {
   env,
   stdio: ['ignore', 'pipe', 'inherit'],
 })
@@ -153,6 +156,7 @@ try {
   const pageA = await ctxA.newPage()
   const pageB = await ctxB.newPage()
   const pageC = await ctxC.newPage()
+  for (const page of [pageA, pageB, pageC]) await page.clock.setFixedTime(pilotNow)
   pageA.setDefaultTimeout(7000)
   pageB.setDefaultTimeout(7000)
   pageC.setDefaultTimeout(7000)
