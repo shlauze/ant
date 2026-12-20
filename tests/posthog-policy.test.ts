@@ -5,8 +5,10 @@ const token = 'phc_synthetic_test'
 const host = 'https://us.i.posthog.com'
 const row = { id: '00000000-0000-4000-8000-000000000001', at: 0, event: 'visit', distinct_id: 'synthetic-hmac' }
 test('PostHog pilot mode only allows explicit smoke logins and known events', () => {
-  assert.equal(allowedPilotEvent('test','smoke_deploy','visit'),true)
-  for (const login of ['real_user','admin','demo','qa_dossym','loaduser_test']) assert.equal(allowedPilotEvent('test',login,'visit'),false)
+  assert.equal(allowedPilotEvent('test','smoke_deploy','visit',false,'synthetic-id','synthetic-id'),true)
+  assert.equal(allowedPilotEvent('test','smoke_deploy','visit'),false)
+  assert.equal(allowedPilotEvent('test','smoke_deploy','visit',false,'unapproved','synthetic-id'),false)
+  for (const login of ['real_user','admin','demo','qa_dossym','loaduser_test']) assert.equal(allowedPilotEvent('test',login,'visit',false,'synthetic-id','synthetic-id'),false)
   assert.equal(allowedPilotEvent('off','smoke_deploy','visit'),false)
   assert.equal(allowedPilotEvent('live','smoke_deploy','visit'),false)
   assert.equal(allowedPilotEvent('test','smoke_deploy','password_changed'),false)

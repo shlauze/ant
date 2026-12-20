@@ -35,6 +35,7 @@ import { buildAccessContext } from './social.ts'
 import { webhook, deliver, telegram } from './bot.ts'
 import { sample } from './sample.ts'
 import { flushPostHogPilot } from './posthog.ts'
+import { runRemoteBackup } from './remote-backup.ts'
 import { day, hour } from '../shared.ts'
 const publicOrigin = process.env.PUBLIC_URL ? new URL(process.env.PUBLIC_URL).origin : null
 const pagesOrigin = process.env.ANT_PAGES_ORIGIN
@@ -742,11 +743,14 @@ const jobsTimer = setInterval(() => {
 const posthogTimer = setInterval(() => {
   flushPostHogPilot().catch(() => console.warn('ANT PostHog pilot flush deferred'))
 }, 60000).unref()
+const remoteBackup = () => { if (process.env.ANT_REMOTE_BACKUP_MODE === 'daily') runRemoteBackup().catch(() => console.warn('ANT remote backup not verified; check settings/size')) }
+const backupTimer = setInterval(remoteBackup, 600_000).unref()
 const url = await app.listen({
   host: process.env.HOST || '127.0.0.1',
   port: Number(process.env.PORT || 4173),
 })
 console.log('ANT', url)
+remoteBackup()
 if (phoneUrl) console.log('На телефоне', phoneUrl)
 let shuttingDown = false
 async function shutdown() {
@@ -756,6 +760,7 @@ async function shutdown() {
   clearInterval(deliverTimer)
   clearInterval(jobsTimer)
   clearInterval(posthogTimer)
+  clearInterval(backupTimer)
   const forceExit = setTimeout(() => process.exit(1), 10000)
   forceExit.unref()
   try {

@@ -18,6 +18,7 @@
     "check": "npm run build && npm test && npm run test:flow && npm run test:composer && npm run test:languages && npm run test:reliability && npm run test:csp",
     "webhook": "node --env-file-if-exists=.env server/webhook.ts",
     "backup": "node --env-file-if-exists=.env server/backup.ts",
+    "backup:remote": "node --env-file-if-exists=.env server/remote-backup-cli.ts",
     "test:composer": "node tests/composer.mjs",
     "test:languages": "node tests/languages.mjs",
     "test:reliability": "node tests/reliability.mjs",
