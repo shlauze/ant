@@ -455,7 +455,7 @@ try {
     exclRow.getByRole('button', { name: 'Вернуть' }).click(),
   ])
   await pageA.getByText('Возвращён в аналитику A/B').waitFor()
-  assert.equal(await pageA.locator('.row.lined', { hasText: userBId }).count(), 0)
+  await pageA.locator('.row.lined', { hasText: userBId }).waitFor({ state: 'detached' })
 
   // Toggle rollout to 10 -> 50 and verify User C assignment never flipped across reloads
   await saveSplit(10)
