@@ -1,3 +1,4 @@
+import { formatKzt } from './pledge'
 import { tr, systemText } from './language'
 import { useMemo, useState, useEffect, useCallback } from 'react'
 import { RefreshCw } from 'lucide-react'
@@ -30,7 +31,7 @@ export function Admin({ props, fail, rev }: { props: Props; fail: (e: unknown) =
         (g) =>
           filter === 'Контракты' ||
           (filter === 'Апелляции' && g.status === 'appeal') ||
-          (filter === 'Очередь' && g.status === 'submitted' && !g.friend),
+          (filter === 'Очередь' && ((g.status === 'submitted' && !g.friend) || (g.pledge?.status==='receipt_submitted' && g.pledge.beneficiaryKind==='charity'))),
       )
       .filter((g) => match(g.title + g.author.name + g.id))
       .sort((a, b) => since(a) - since(b))
@@ -113,7 +114,7 @@ export function Admin({ props, fail, rev }: { props: Props; fail: (e: unknown) =
                 <span className="grow">
                   <b>{g.title}</b>
                   <small>
-                    {g.author.name} · {systemText(g.fallback || states[g.status])} {tr('· срок')}{' '}
+                    {g.author.name} · {g.pledge?.status==='receipt_submitted' ? tr('Чек на проверке') : systemText(g.fallback || states[g.status])}{g.pledge && <> · {formatKzt(g.pledge.amountKzt)}</>} {tr('· срок')}{' '}
                     {fmt(g.due, g.zone)}
                   </small>
                 </span>

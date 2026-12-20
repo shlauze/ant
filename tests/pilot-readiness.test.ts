@@ -118,7 +118,7 @@ async function reqJson(baseUrl: string, path: string, body?: unknown, cookie = '
 test('Пилотные флаги, exp_social_onboarding 50/50, исключения персонала/тестов/overrides и метрики 24ч/пати/1-й цели', () => {
   const preset = applyPilotFlagPreset()
   assert.equal(preset.enabled.length, 13)
-  assert.equal(preset.disabled.length, 4)
+  assert.equal(preset.disabled.length, 5)
   assert.equal(preset.experiments[0].rolloutPct, 50)
 
   for (const k of PILOT_READY_FLAGS) {

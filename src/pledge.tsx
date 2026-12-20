@@ -1,0 +1,380 @@
+import { useState } from 'react'
+import { CheckCircle2, FileText, ShieldCheck, Wallet } from 'lucide-react'
+import {
+  PLEDGE_MAX_KZT,
+  PLEDGE_MIN_KZT,
+  type Data,
+  type FileInfo,
+  type PledgeInput,
+  type PledgeView,
+  type PledgeStatus,
+} from '../shared'
+import { api } from './api'
+import { tr } from './language'
+import type { Run, Open } from './ui'
+
+export const formatKzt = (amount: number) =>
+  new Intl.NumberFormat('ru-KZ', { maximumFractionDigits: 0 }).format(amount) + ' ₸'
+const statuses: Record<PledgeStatus, string> = {
+  committed: 'Обещание зафиксировано',
+  awaiting_appeal: 'Ожидается итог апелляции',
+  due: 'Ожидается чек перевода',
+  receipt_submitted: 'Чек на проверке',
+  settled: 'Чек подтверждён',
+  released: 'Перевод не требуется',
+  cancelled: 'Обещание отменено',
+}
+export function validPledge(value: PledgeInput | undefined, d: Data) {
+  if (!value) return true
+  if (!d.features?.ff_pledge_p2p || d.pledgeSummary?.pending.length) return false
+  if (
+    !Number.isInteger(value.amountKzt) ||
+    value.amountKzt < PLEDGE_MIN_KZT ||
+    value.amountKzt > PLEDGE_MAX_KZT
+  )
+    return false
+  if (value.beneficiaryKind === 'charity')
+    return (
+      !!value.charityKey && value.charityKey.trim().length >= 3 && value.charityKey.trim().length <= 100
+    )
+  return (
+    (value.beneficiaryKind === 'friend' ? d.friends?.accepted : d.team?.members)?.some(
+      (p) => p.id !== d.me.id && p.id === value.recipientUserId,
+    ) ?? false
+  )
+}
+export function PledgeComposerSection({
+  d,
+  value,
+  onChange,
+  attempted,
+}: {
+  d: Data
+  value?: PledgeInput
+  onChange: (v?: PledgeInput) => void
+  attempted: boolean
+}) {
+  const blocked = Boolean(d.pledgeSummary?.pending.length)
+  const friends = d.friends?.accepted || []
+  const party = d.team?.members.filter((p) => p.id !== d.me.id) || []
+  const people = value?.beneficiaryKind === 'friend' ? friends : party
+  return (
+    <section className="pledgeBox stack" data-testid="pledge-composer">
+      <label className="pledgeSwitch">
+        <span>
+          <Wallet size={19} aria-hidden="true" />
+          <b>{tr('Цена слова')}</b>
+        </span>
+        <input
+          aria-label={tr('Цена слова')}
+          type="checkbox"
+          checked={!!value}
+          disabled={blocked && !value}
+          onChange={(e) =>
+            onChange(
+              e.target.checked
+                ? { amountKzt: 0, beneficiaryKind: 'charity', accepted: false }
+                : undefined,
+            )
+          }
+        />
+      </label>
+      <p className="muted">
+        {tr('Добровольное денежное обещание. ANT не принимает и не списывает деньги.')}
+      </p>
+      {blocked && <p className="notice">{tr('Сначала завершите предыдущий расчёт по цене слова')}</p>}
+      {value && (
+        <>
+          <label>
+            {tr('Сумма в тенге')}
+            <input
+              type="number"
+              min={PLEDGE_MIN_KZT}
+              max={PLEDGE_MAX_KZT}
+              step={1}
+              inputMode="numeric"
+              value={value.amountKzt || ''}
+              onChange={(e) => onChange({ ...value, amountKzt: Number(e.target.value) })}
+              required
+            />
+          </label>
+          <small>
+            {formatKzt(PLEDGE_MIN_KZT)} — {formatKzt(PLEDGE_MAX_KZT)}
+          </small>
+          <label>
+            {tr('Получатель при невыполнении')}
+            <select
+              value={value.beneficiaryKind}
+              onChange={(e) =>
+                onChange({
+                  amountKzt: value.amountKzt,
+                  beneficiaryKind: e.target.value as PledgeInput['beneficiaryKind'],
+                  accepted: false,
+                })
+              }
+            >
+              <option value="charity">{tr('Благотворительность')}</option>
+              <option value="friend" disabled={!friends.length}>
+                {tr('Друг')}
+              </option>
+              <option value="party" disabled={!party.length}>
+                {tr('Участник пати')}
+              </option>
+            </select>
+          </label>
+          {value.beneficiaryKind === 'charity' ? (
+            <label>
+              {tr('Название благотворительной организации')}
+              <input
+                maxLength={100}
+                value={value.charityKey || ''}
+                onChange={(e) => onChange({ ...value, charityKey: e.target.value })}
+                required
+              />
+            </label>
+          ) : (
+            <label>
+              {tr('Выберите получателя')}
+              <select
+                value={value.recipientUserId || ''}
+                onChange={(e) => onChange({ ...value, recipientUserId: e.target.value })}
+                required
+              >
+                <option value="">{tr('Выберите получателя')}</option>
+                {people.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <small>
+            {tr(
+              'При выполнении ничего переводить не нужно. При невыполнении — дождитесь окончания срока апелляции, затем переведите самостоятельно и приложите чек.',
+            )}
+          </small>
+          <small>
+            {tr('Получатель не может проверять выполнение цели. Отмена доступна в течение 15 минут.')}
+          </small>
+          {attempted && !validPledge(value, d) && (
+            <p className="error" role="alert">
+              {tr('Проверьте сумму и получателя цены слова')}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+export function PledgeReviewSummary({ value, d }: { value: PledgeInput; d: Data }) {
+  const name =
+    value.charityKey ||
+    (value.beneficiaryKind === 'friend' ? d.friends?.accepted : d.team?.members)?.find(
+      (p) => p.id === value.recipientUserId,
+    )?.name
+  return (
+    <div className="pledgeBox stack">
+      <b>
+        {tr('Цена слова')} · {formatKzt(value.amountKzt)}
+      </b>
+      <p>
+        {tr('Получатель при невыполнении')}: {name}
+      </p>
+      <small>{tr('Перевод совершается вне ANT. Залог не резервируется на банковском счёте.')}</small>
+      <small>
+        {tr('Получатель не может проверять выполнение цели. Отмена доступна в течение 15 минут.')}
+      </small>
+    </div>
+  )
+}
+export function PledgeDetailCard({
+  pledge: p,
+  run,
+  compact = false,
+}: {
+  pledge: PledgeView
+  run: Run
+  compact?: boolean
+}) {
+  const [file, setFile] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [accepted, setAccepted] = useState(false)
+  async function send() {
+    if (!file || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const f = await api<FileInfo>('upload', file)
+      const ok = await run(
+        { action: 'pledgeSubmitReceipt', id: p.goalId, pledgeVersion: p.version, fileId: f.id },
+        tr('Чек отправлен'),
+        true,
+      )
+      if (ok) setFile(null)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : tr('Не удалось загрузить чек'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function decide(decision: 'confirm' | 'reject') {
+    if (busy || (decision === 'confirm' && !accepted)) return
+    setBusy(true)
+    try {
+      await run(
+        { action: 'pledgeConfirmReceipt', id: p.goalId, pledgeVersion: p.version, decision },
+        tr('Изменения сохранены'),
+        compact,
+      )
+      setAccepted(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="pledgeBox stack" data-testid="pledge-detail">
+      <div className="pledgeHead">
+        <span>
+          <Wallet size={19} aria-hidden="true" />
+          <b>{tr('Цена слова')}</b>
+        </span>
+        <strong>{formatKzt(p.amountKzt)}</strong>
+      </div>
+      <span className="pledgeStatus" role="status">
+        {tr(statuses[p.status])}
+      </span>
+      {compact && (
+        <small>
+          {tr('Автор')}: {p.ownerName}
+        </small>
+      )}
+      <small>
+        {tr('Получатель при невыполнении')}: {p.recipientName}
+      </small>
+      {p.status === 'committed' && (
+        <small>{tr('Отмена доступна в течение 15 минут после создания.')}</small>
+      )}
+      {p.status === 'awaiting_appeal' && (
+        <small>{tr('Не переводите деньги до окончательного решения по цели.')}</small>
+      )}
+      {p.receiptFileId && (
+        <a
+          className="secondary pledgeFile"
+          href={'/api/file/' + encodeURIComponent(p.receiptFileId)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <FileText size={17} />
+          {tr('Открыть чек')}
+        </a>
+      )}
+      {p.canSubmitReceipt && (
+        <>
+          <p>{tr('Если вы уже сделали перевод, загрузите чек. Скройте лишние банковские данные.')}</p>
+          <label>
+            {tr('Чек перевода')}{' '}
+            <input
+              type="file"
+              accept="image/*,application/pdf"
+              onChange={(e) => {
+                setFile(e.target.files?.[0] || null)
+                setError('')
+              }}
+              disabled={busy}
+            />
+          </label>
+          {error && (
+            <p className="error" role="alert">
+              {tr(error)}
+            </p>
+          )}
+          <button
+            type="button"
+            className="primary wide"
+            disabled={!file || busy}
+            onClick={() => void send()}
+          >
+            {tr('Отправить чек')}
+          </button>
+        </>
+      )}
+      {p.canConfirmReceipt && (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+            {tr('Подтверждаю, что проверил получение перевода')}
+          </label>
+          <div className="pledgeActions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => void decide('reject')}
+            >
+              {tr('Отклонить чек')}
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || !accepted}
+              onClick={() => void decide('confirm')}
+            >
+              <CheckCircle2 size={16} />
+              {tr('Подтвердить чек')}
+            </button>
+          </div>
+        </>
+      )}
+      <small className="pledgeDisclosure">
+        <ShieldCheck size={14} />
+        {tr('ANT фиксирует обещание и ручное подтверждение чека, не банковскую транзакцию.')}
+      </small>
+    </section>
+  )
+}
+export function PledgeHomeBanner({ d, run, open }: { d: Data; run: Run; open: Open }) {
+  const pending = d.pledgeSummary?.pending ?? []
+  const reviews = d.pledgeReviews ?? []
+  const summary = d.pledgeSummary
+  if (!pending.length && !reviews.length && !summary?.activeKzt && !summary?.settledKzt) return null
+  return (
+    <section className="panel stack pledgeHome" data-testid="pledge-home">
+      <div className="sectionTitle">
+        <h2>{tr('Цена слова')}</h2>
+        {!!d.pledgeSummary?.outstandingKzt && <b>{formatKzt(d.pledgeSummary.outstandingKzt)}</b>}
+      </div>
+      {summary && (
+        <div className="pledgeTotals">
+          <div>
+            <small>{tr('Активные обещания')}</small>
+            <b>{formatKzt(summary.activeKzt)}</b>
+          </div>
+          <div>
+            <small>{tr('Ожидают расчёта')}</small>
+            <b>{formatKzt(summary.outstandingKzt)}</b>
+          </div>
+          <div>
+            <small>{tr('Подтверждено по чекам')}</small>
+            <b>{formatKzt(summary.settledKzt)}</b>
+          </div>
+        </div>
+      )}
+      {pending.map((p) => (
+        <button
+          type="button"
+          key={p.goalId}
+          className="row lined"
+          onClick={() => open('detail', p.goalId)}
+        >
+          <span className="grow">{tr(statuses[p.status])}</span>
+          <b>{formatKzt(p.amountKzt)}</b>
+        </button>
+      ))}
+      {reviews.map((p) => (
+        <PledgeDetailCard key={p.goalId + ':' + p.version} pledge={p} run={run} compact />
+      ))}
+    </section>
+  )
+}

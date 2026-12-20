@@ -1,3 +1,4 @@
+import { PledgeHomeBanner, formatKzt } from './pledge'
 import { tr, calendarText, dayName, scheduleLabel } from './language'
 import { DailyColony } from './daily-colony'
 import {
@@ -642,7 +643,7 @@ export const GoalLine = memo(function GoalLine({
         <small>
           {g.repeat && <>{scheduleLabel(g.repeat)} · </>}
           {peer ? g.author.name + ' · ' : ''}
-          {fmt(g.due, g.zone)}
+          {fmt(g.due, g.zone)}{g.pledge && <> · {formatKzt(g.pledge.amountKzt)}</>}
         </small>
       </span>
       <span className={'status ' + g.status}>{tr(states[g.status])}</span>
@@ -669,6 +670,7 @@ export const Deadline = memo(function Deadline({
       <div className="deadlineMeta">
         <span className={'dueChip' + (dueDelta <= 0 ? ' urgent' : '')}>{dueChip}</span>
         <Mode g={g} />
+        {g.pledge&&<span className="pledgeBadge">{formatKzt(g.pledge.amountKzt)}</span>}
         {g.repeat && (
           <small className="repeatMark">
             <Repeat2 size={14} />
@@ -955,6 +957,7 @@ export function Home(props: Props) {
           </div>
         </div>
       </section>
+      <PledgeHomeBanner d={d} run={props.run} open={open}/>
       <Summary {...props} />
       <DailyColony d={d} now={now} streak={homeStreak} />
       {!d.me.demo && !d.mine.length && d.features?.exp_social_onboarding && (

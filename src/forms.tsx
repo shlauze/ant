@@ -1,3 +1,4 @@
+import { PledgeDetailCard } from './pledge'
 import { tr, systemText, useLanguage } from './language'
 import { scheduleLabel } from './language'
 import { useState, useEffect, useMemo, type FormEvent } from 'react'
@@ -704,6 +705,7 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
         </p>
       )}
       <Details x={g} />
+      {g.pledge && <PledgeDetailCard key={g.pledge.version} pledge={g.pledge} run={run}/>}
       {g.repeat && (
         <div className="seriesInfo">
           <b className="repeatMark">
@@ -856,7 +858,7 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
           {tr('Создать следующее')} <Plus />
         </button>
       )}
-      {own && active && g.status !== 'appeal' && (
+      {own && active && g.status !== 'appeal' && (!g.pledge || currentNow <= g.pledge.cancelUntil) && (
         <button className="textBtn danger" onClick={() => askCmd('cancel')}>
           {g.nextDue ? tr('Отменить этот раз') : tr('Отменить обязательство')}
         </button>
