@@ -1,4 +1,4 @@
-const version = 'ant-shell-20'
+const version = 'ant-shell-21'
 self.addEventListener('install', (e) =>
   e.waitUntil(
     (async () => {
@@ -34,31 +34,64 @@ self.addEventListener('activate', (e) =>
     })(),
   ),
 )
+// Cache Storage is an optional optimization. Quota, private browsing, and
+// worker lifecycle races must not turn a successful network fetch into a failure.
+async function cached(request) {
+  try {
+    return await (await caches.open(version)).match(request)
+  } catch {
+    return undefined
+  }
+}
+
+function cacheResponse(request, response) {
+  if (!response.ok) return
+  // Clone before returning the response to the browser. Keep cache writes
+  // independent of delivery (a canceled stream or failed put is non-fatal).
+  const copy = response.clone()
+  return caches
+    .open(version)
+    .then((cache) => cache.put(request, copy))
+    .catch(() => {})
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request,
     u = new URL(req.url)
   if (req.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then(async (r) => {
-          if (r.ok && u.pathname === '/') await (await caches.open(version)).put('/', r.clone())
-          return r
-        })
-        .catch(() => caches.match('/')),
-    )
-  } else if (/^\/(assets\/|ant[-.]|avatars(-ant)?\.|task-icons\.|icon-|early\.js)/.test(u.pathname)) {
-    event.respondWith(
-      (async () => {
-        const cache = await caches.open(version)
-        const found = await cache.match(req)
-        if (found) return found
-        const r = await fetch(req)
-        if (r.ok) await cache.put(req, r.clone())
-        return r
-      })(),
-    )
-  }
+  const navigate = req.mode === 'navigate'
+  const asset = /^\/(assets\/|ant[-.]|avatars(-ant)?\.|task-icons\.|icon-|early\.js)/.test(u.pathname)
+  if (!navigate && !asset) return
+
+  // Register both promises while the FetchEvent is active. The page receives
+  // its response immediately; the worker may finish the best-effort cache write.
+  const result = (async () => {
+    if (!navigate) {
+      const found = await cached(req)
+      if (found) return { response: found }
+    }
+    let response
+    try {
+      response = await fetch(req)
+    } catch (error) {
+      if (navigate) {
+        const fallback = await cached('/')
+        if (fallback) return { response: fallback }
+      }
+      throw error
+    }
+    let saved
+    if (!navigate || u.pathname === '/') {
+      try {
+        saved = cacheResponse(navigate ? '/' : req, response)
+      } catch {
+        // A cloning failure also must not invalidate the network response.
+      }
+    }
+    return { response, saved }
+  })()
+  event.respondWith(result.then(({ response }) => response))
+  event.waitUntil(result.then(({ saved }) => saved).catch(() => {}))
 })
 self.addEventListener('push', (event) => {
   let payload = {}
