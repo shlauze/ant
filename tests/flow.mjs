@@ -42,7 +42,10 @@ try {
     await p.locator('[name=password]').fill('test-pass-' + login)
     await p.locator('[name=accept]').check()
     await click(p, 'Начать')
-    await p.getByTestId('push-onboarding').getByRole('button', { name: 'Не сейчас', exact: true }).click()
+    await p
+      .getByTestId('push-onboarding')
+      .getByRole('button', { name: 'Не сейчас', exact: true })
+      .click()
     await p.getByText('Всё начинается с обещания').waitFor()
     return p
   }
@@ -55,6 +58,13 @@ try {
   }
   await screenshot(a, 'empty')
   const state = (p) => p.request.get(url + '/api/state').then((r) => r.json())
+  const sendAction = async (p, data, expected = 200) => {
+    const res = await p.request.post(url + '/api/do', {
+      headers: { 'x-ant': '1', 'idempotency-key': crypto.randomUUID() },
+      data,
+    })
+    assert.equal(res.status(), expected, data.action)
+  }
   const admin = () => execFileSync(process.execPath, ['server/admin.ts', 'moderator'], { env })
   admin()
   await m.reload()
@@ -62,21 +72,14 @@ try {
   const create = async (p, social = false) => {
     await click(p, 'Новое обязательство')
     await click(p, 'Продолжить')
-    assert(
-      await p
-        .locator('dialog input')
-        .first()
-        .evaluate((n) => !n.checkValidity()),
-    )
+    assert(await p.locator('#taskTitle').evaluate((n) => !n.checkValidity()))
     await click(p, 'Учёба')
     await p.getByRole('button', { name: /Формат отчёта/ }).click()
     await click(p, social ? 'Фото' : 'Текст')
-    if (social) {
-      await p.getByRole('button', { name: /Проверит Администратор/ }).click()
-      await click(p, 'Друг')
-    }
+    await p.getByTestId('peer-setup').getByText('Проверка другом', { exact: true }).waitFor()
+    if (!social) await p.getByLabel('Кто проверит цель').selectOption((await state(b)).me.id)
     await click(p, 'Продолжить')
-    await p.locator('dialog input[type=checkbox]').check()
+    await p.locator('.taskAccept input').check()
     await click(p, 'Начать обязательство')
     await modal(p).getByText('История и условия').waitFor()
   }
@@ -110,38 +113,37 @@ try {
   assert.equal((await state(a)).mine[0].verified, 'peer')
   assert.equal((await b.request.get(file)).status(), 404)
   console.log('Social, фото, назначение, решение, отзыв доступа — OK')
+  await sendAction(a, { action: 'friendRequest', user: (await state(b)).me.id })
+  await sendAction(b, { action: 'friendRespond', user: (await state(a)).me.id, decision: 'accept' })
   await a.reload()
   await create(a)
   await modal(a).getByText('Отправить отчёт').click()
   await modal(a).locator('textarea').first().fill('Готовый план работы')
   await modal(a).getByRole('button', { name: 'Отправить отчёт' }).click()
   await modal(a).getByText('На проверке', { exact: true }).waitFor()
-  await m.reload()
-  await click(m, 'Профиль')
-  await click(m, 'Управление пилотом')
-  await m.getByText('Написать план главы', { exact: true }).click()
-  await m.locator('textarea').fill('Добавьте описание разделов')
-  await click(m, 'Отклонить')
-  await m.getByText('Изменения сохранены').waitFor()
+  const second = (await state(a)).mine.find((goal) => goal.status === 'submitted')
+  await sendAction(m, { action: 'review', id: second.id, version: second.version, decision: 'yes' }, 403)
+  const reviewText = async (reason, decision) => {
+    await b.reload()
+    await b.locator('.mobile').getByText('Пати').click()
+    await b.getByText('Написать план главы', { exact: true }).first().click()
+    await modal(b).locator('textarea').fill(reason)
+    await click(b, decision)
+    await b.getByText('Изменения сохранены').waitFor()
+  }
+  await reviewText('Добавьте описание разделов', 'Отклонить')
   await a.reload()
   await a.locator('.mobile').getByText('Цели').click()
   await click(a, 'Архив')
-  await a.getByText('Написать план главы', { exact: true }).click()
+  await a.getByText('Написать план главы', { exact: true }).first().click()
   await a.getByText(/Обжаловать до/).click()
   await modal(a).locator('textarea').first().fill('Все пять разделов есть в отчёте.')
   await click(a, 'Подать апелляцию')
   await modal(a).getByRole('status').filter({ hasText: 'Апелляция подана' }).waitFor()
   assert.equal((await state(a)).mine[0].status, 'appeal')
-  await m.reload()
-  await click(m, 'Профиль')
-  await click(m, 'Управление пилотом')
-  await click(m, 'Апелляции')
-  await m.getByText('Написать план главы', { exact: true }).click()
-  await m.locator('textarea').fill('Отчёт принят после пересмотра.')
-  await click(m, 'Подтвердить результат')
-  await m.getByText('Изменения сохранены').waitFor()
-  assert.equal((await state(a)).mine[0].verified, 'moderator')
-  console.log('Free, модерация, апелляция, пересмотр — OK')
+  await reviewText('Отчёт принят после пересмотра.', 'Подтвердить результат')
+  assert.equal((await state(a)).mine[0].verified, 'peer')
+  console.log('Free, друг, апелляция, пересмотр — OK')
   await close(a)
   await a.locator('.mobile').getByText('Пати').click()
   await click(a, 'Создать пати')

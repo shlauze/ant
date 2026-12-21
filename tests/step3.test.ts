@@ -1,3 +1,4 @@
+import {finishWithFriend} from './peer-fixture.ts'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -270,7 +271,7 @@ test('Групповые обязательства: режимы individual (п
 
   for (let i = 0; i < 4; i++) {
     const g = view(s1, u[i]).mine[0]
-    perform(s1, u[i], 'test', { action: 'selfVerify', id: g.id, version: g.version }, baseNow + hour)
+    finishWithFriend(perform,s1,u[i],g.id,baseNow + hour)
   }
   // M5 exits before finishing
   perform(s1, u[4], 'test', { action: 'leave' }, baseNow + 2 * hour)
@@ -311,7 +312,7 @@ test('Групповые обязательства: режимы individual (п
   ) as string
   for (let i = 0; i < 2; i++) {
     const g = view(s2, v[i]).mine[0]
-    perform(s2, v[i], 'test', { action: 'selfVerify', id: g.id, version: g.version }, baseNow + hour)
+    finishWithFriend(perform,s2,v[i],g.id,baseNow + hour)
   }
   tick(s2, baseNow + 2 * day + 1)
   assert.equal(view(s2, v[0]).groupCommitments!.find((x) => x.id === gcMinFail)!.status, 'failed')
@@ -336,13 +337,7 @@ test('Групповые обязательства: режимы individual (п
   ) as string
   for (let i = 0; i < 3; i++) {
     const g = view(s2, v[i]).mine[0]
-    perform(
-      s2,
-      v[i],
-      'test',
-      { action: 'selfVerify', id: g.id, version: g.version },
-      baseNow + 2 * day + 2000,
-    )
+    finishWithFriend(perform,s2,v[i],g.id,baseNow + 2 * day + 2000)
   }
   tick(s2, baseNow + 5 * day + 1)
   assert.equal(view(s2, v[0]).groupCommitments!.find((x) => x.id === gcMinOk)!.status, 'succeeded')
@@ -373,7 +368,7 @@ test('Групповые обязательства: режимы individual (п
   ) as string
   for (let i = 0; i < 3; i++) {
     const g = view(s3, w[i]).mine[0]
-    perform(s3, w[i], 'test', { action: 'selfVerify', id: g.id, version: g.version }, baseNow + hour)
+    finishWithFriend(perform,s3,w[i],g.id,baseNow + hour)
   }
   assert.equal(view(s3, w[0]).groupCommitments!.find((x) => x.id === gcStrictOk)!.status, 'succeeded')
 })
@@ -418,13 +413,7 @@ test('Сценарии выхода из пати: до запуска, до/п�
 
   // Finisher completes personal part first
   const finisherGoal = view(s, u[3]).mine[0]
-  perform(
-    s,
-    u[3],
-    'test',
-    { action: 'selfVerify', id: finisherGoal.id, version: finisherGoal.version },
-    baseNow + 3000,
-  )
+  finishWithFriend(perform,s,u[3],finisherGoal.id,baseNow + 3000)
 
   // 3) Finisher exits AFTER completing personal part -> personal result stays confirmed!
   perform(s, u[3], 'test', { action: 'leave' }, baseNow + 4000)
@@ -469,7 +458,7 @@ test('Сценарии выхода из пати: до запуска, до/п�
     baseNow,
   ) as string
   const g1 = view(sTwo, p1).mine[0]
-  perform(sTwo, p1, 'test', { action: 'selfVerify', id: g1.id, version: g1.version }, baseNow + 1000)
+  finishWithFriend(perform,sTwo,p1,g1.id,baseNow + 1000)
   // p1 completed, p2 leaves -> only 1 member remains in party, so active group commitment is cancelled!
   perform(sTwo, p2, 'test', { action: 'leave' }, baseNow + 2000)
   assert.equal(getGroupCommitmentById(gcTwo)?.status, 'cancelled')
@@ -500,13 +489,7 @@ test('Сценарии выхода из пати: до запуска, до/п�
     baseNow,
   ) as string
   const gSa = view(sStrict, sa).mine[0]
-  perform(
-    sStrict,
-    sa,
-    'test',
-    { action: 'selfVerify', id: gSa.id, version: gSa.version },
-    baseNow + 1000,
-  )
+  finishWithFriend(perform,sStrict,sa,gSa.id,baseNow + 1000)
   perform(sStrict, sb, 'test', { action: 'leave' }, baseNow + 2000)
   assert.equal(getGroupCommitmentById(gcStrict)?.status, 'failed')
   assert.equal(sStrict.goals.find((g) => g.id === gSa.id)!.status, 'confirmed')
@@ -561,8 +544,9 @@ test('Self Verify (ff_self_verify): флаг, дедлайн, опциональ
   const [u] = makeUsers(['SelfUser'])
   s.users = [u]
 
-  const createFree = (dueOffset: number, time = baseNow) =>
-    perform(
+  // Legacy self-verified contracts keep their original terms.
+  const createFree = (dueOffset: number, time = baseNow) => {
+    const id=perform(
       s,
       u,
       'test',
@@ -583,6 +567,13 @@ test('Self Verify (ff_self_verify): флаг, дедлайн, опциональ
       time,
     ) as string
 
+    const old=s.goals.find(g=>g.id===id)!
+    assert.equal(old.mode,'social')
+    old.mode='free'
+    old.verificationMethod='self'
+    delete old.invite
+    return id
+  }
   // Disabled when ff_self_verify is OFF for user
   setUserFeatureOverride(u.id, 'ff_self_verify', false)
   const gOffId = createFree(2 * hour)
@@ -885,15 +876,16 @@ test('HTTP E2E: диплинки в контекст группового обя
     200,
   )
 
-  // A self-verifies without proof, C cancels personal goal (mapped to failed/hidden)
+  // B reviews A's proof, C cancels personal goal (mapped to failed/hidden)
   const aGoal = (await httpReq('state', undefined, a.cookie)).body.mine.find(
     (g: any) => g.groupCommitmentId === gcId,
   )
-  assert.equal(
-    (await httpReq('do', { action: 'selfVerify', id: aGoal.id, version: aGoal.version }, a.cookie))
-      .status,
-    200,
-  )
+  assert.equal((await httpReq('do',{action:'selfVerify',id:aGoal.id,version:aGoal.version},a.cookie)).status,400)
+  assert.equal((await httpReq('do',{action:'enter',code:aGoal.invite},b.cookie)).status,200)
+  const current=async()=> (await httpReq('state',undefined,a.cookie)).body.mine.find((g:any)=>g.id===aGoal.id)
+  for (const [cookie,body] of [[a.cookie,{action:'assign'}],[a.cookie,{action:'submit',report:{text:'Отчёт участника',files:[],links:[]}}],[b.cookie,{action:'review',decision:'yes'}]] as const) {
+    assert.equal((await httpReq('do',{...body,id:aGoal.id,version:(await current()).version},cookie)).status,200)
+  }
   const cGoal = (await httpReq('state', undefined, c.cookie)).body.mine.find(
     (g: any) => g.groupCommitmentId === gcId,
   )
@@ -917,9 +909,9 @@ test('HTTP E2E: диплинки в контекст группового обя
       .all() as { props: string }[]
     assert.ok(completedRows.length >= 1)
     const parsed = JSON.parse(completedRows[0].props)
-    assert.equal(parsed.verificationMethod, 'self')
-    assert.equal(parsed.independentVerification, false)
-    assert.equal(parsed.hasEvidence, false)
+    assert.equal(parsed.verificationMethod, 'friend')
+    assert.equal(parsed.independentVerification, true)
+    assert.equal(parsed.hasEvidence, true)
     const proofFileCheck = readFileSync('shared.ts', 'utf8')
     assert.ok(proofFileCheck.includes('GroupCommitmentView'))
   } finally {

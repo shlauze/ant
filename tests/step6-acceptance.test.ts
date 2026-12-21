@@ -1,3 +1,4 @@
+import {finishWithFriend} from './peer-fixture.ts'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
@@ -295,7 +296,7 @@ test('Приёмка (2, 4, 6): 7-дневный челлендж с пропу�
     baseNow + 1000,
   ) as string
   const gOk = s.goals.find((g) => g.id === okId)!
-  perform(s, a, 'test', { action: 'selfVerify', id: gOk.id, version: gOk.version }, baseNow + 2000)
+  finishWithFriend(perform,s,a,gOk.id,baseNow + 2000)
 
   tick(s, failDue + hour)
 

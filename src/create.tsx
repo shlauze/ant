@@ -26,7 +26,6 @@ import {
   RotateCcw,
   CalendarCheck,
   Repeat2,
-  ShieldCheck,
   Tag,
   Undo2,
   UserRound,
@@ -52,7 +51,7 @@ import { api, localZone } from './api'
 import { fmt, type Props } from './ui'
 import { PledgeComposerSection, PledgeReviewSummary, validPledge } from './pledge'
 import type { PledgeInput } from '../shared'
-type Draft = Terms & { pledge?: PledgeInput }
+type Draft = Terms & { pledge?: PledgeInput; reviewerId?: string }
 import { scheduleLabel, dayName, LanguagePicker } from './language'
 
 type Template = Pick<Terms, 'title' | 'result' | 'category' | 'proof'> & { label: string }
@@ -112,15 +111,10 @@ const evidence: Record<Proof, { icon: LucideIcon; phrase: string; hint: string; 
     detail: 'Короткий письменный отчёт',
   },
 }
-const reviewers = {
-  free: { icon: ShieldCheck, label: 'Администратор', detail: 'Администратор ANT проверит ваш отчёт.' },
-  social: { icon: UserRound, label: 'Друг', detail: 'После старта пригласите друга по ссылке.' },
-}
 const menus = {
   category: 'Категория',
   proof: 'Формат отчёта',
   due: 'Срок выполнения',
-  mode: 'Кто проверит?',
 }
 type Menu = keyof typeof menus
 const validDue = (due: number, now: number) =>
@@ -532,7 +526,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       result: '',
       category: 'Личное',
       proof: 'photo',
-      mode: d.me.preference || 'free',
+      mode:'social',
       due: dueDefault,
       zone,
       shared: false,
@@ -547,7 +541,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
         result: base.result,
         category: base.category,
         proof: base.proof,
-        mode: base.mode,
+        mode:'social',
       }
     try {
       const stored: Draft | null = JSON.parse(localStorage.getItem(key) || 'null')
@@ -556,14 +550,14 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
         typeof stored.title === 'string' &&
         typeof stored.result === 'string' &&
         Object.hasOwn(evidence, stored.proof) &&
-        Object.hasOwn(reviewers, stored.mode) &&
+        ['free','social'].includes(stored.mode) &&
         Number.isFinite(stored.due) &&
         (!stored.repeat ||
           (Array.isArray(stored.repeat.days) &&
             stored.repeat.days.every((n) => Number.isInteger(n) && n >= 1 && n <= 7) &&
             /^([01]\d|2[0-3]):[0-5]\d$/.test(stored.repeat.time)))
       ) {
-        return { ...stored, zone, shared: !!d.team && !d.me.demo && stored.shared, pledge: !stored.repeat && !d.me.demo && d.features?.ff_pledge_p2p ? stored.pledge : undefined }
+        return { ...stored, mode:'social', zone, shared: !!d.team && !d.me.demo && stored.shared, pledge: !stored.repeat && !d.me.demo && d.features?.ff_pledge_p2p ? stored.pledge : undefined }
       }
     } catch {}
     return blank()
@@ -607,7 +601,8 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
     if (repeat) previousRepeat.current = repeat
     patch({ repeat, ...(repeat ? { pledge: undefined } : {}), ...(!repeat && !validDue(x.due, now) ? { due: blank().due } : {}) })
   }
-  const reviewer = reviewers[x.pledge?'social':x.mode]
+  const friends = d.friends?.accepted ?? []
+  const selected = friends.find(p=>p.id===(x.pledge?.reviewerId||x.reviewerId))
   const proof = evidence[x.proof]
   useEffect(() => {
     const resuming = sessionStorage.getItem('resume') === d.me.id
@@ -622,9 +617,10 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       if (
         !dirty &&
         !x.repeat &&
+        !x.reviewerId &&
         !x.pledge &&
         !x.shared &&
-        x.mode === (d.me.preference || 'free') &&
+        x.mode === 'social' &&
         x.category === 'Личное' &&
         x.proof === 'photo' &&
         x.due === blank().due
@@ -726,12 +722,13 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       return
     }
     if (!agreed) return
-    const { pledge, ...baseTerms } = x
+    const { pledge, reviewerId: _reviewerId, ...baseTerms } = x
     void run(
       {
         action: 'activate',
         ...(pledge ? { pledge: { ...pledge, accepted: agreed } } : {}),
-        terms: { ...baseTerms,mode:pledge?'social':x.mode, title: x.title.trim(), result: x.result.trim() },
+        ...(!pledge && selected?{reviewerId:selected.id}:{}),
+        terms: { ...baseTerms,mode:'social', title: x.title.trim(), result: x.result.trim() },
         accept: agreed,
       },
       tr('Обязательство начато'),
@@ -786,6 +783,20 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   <Repeat2 />
                   {tr('Повторяющаяся')}
                 </button>
+              </div>
+              <div className="peerSetup stack" data-testid="peer-setup">
+                {!x.pledge && <label>
+                  <b><UserRound size={17} aria-hidden="true"/> {tr('Проверка другом')}</b>
+                  {friends.length>0 ? <select aria-label={tr('Кто проверит цель')} value={selected?.id||''} onChange={e=>patch({reviewerId:e.target.value})}>
+                    <option value="">{tr('Пригласить по ссылке после старта')}</option>
+                    {friends.map(f=><option key={f.id} value={f.id}>{f.name} · {f.id.slice(-6)}</option>)}
+                  </select> : <small>{tr('После старта отправьте другу ссылку на проверку.')}</small>}
+                </label>}
+                {!x.repeat && (d.me.demo ?
+                  <p className="peerPreview"><b>{tr('Цена слова')}</b> · 1 000 / 3 000 / 5 000 ₸<br/>{tr('Войдите и добавьте друга, чтобы указать сумму. Можно начать бесплатно.')}</p>
+                  : d.features?.ff_pledge_p2p && <PledgeComposerSection d={d} onInvite={()=>open('profile','friends')} value={x.pledge} reviewerId={selected?.id} attempted={attempted} onChange={pledge=>{
+                      patch({pledge,reviewerId:pledge?.reviewerId || x.pledge?.reviewerId || x.reviewerId})
+                    }}/>)}
               </div>
               {x.repeat && (
                 <Weekly
@@ -927,16 +938,6 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                     )}
                   </>
                 )}
-                {!x.pledge && <div className="taskLine">
-                  <span>{tr('Проверит')}</span>
-                  <Chip label={tr('Проверит')} icon={reviewer.icon} onClick={() => openMenu('mode')}>
-                    {tr(reviewer.label)}
-                  </Chip>
-                </div>}
-                {!x.pledge && x.mode === 'social' && <p className="taskHint">{tr(reviewer.detail)}</p>}
-                {!d.me.demo && d.features?.ff_pledge_p2p && !x.repeat && (
-                  <PledgeComposerSection d={d} value={x.pledge} attempted={attempted} onChange={pledge=>patch({pledge})}/>
-                )}
                 {d.team && !d.me.demo && (
                   <label className="check taskShare">
                     <input
@@ -1024,9 +1025,9 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   <b>{tr(proofs[x.proof])}</b>
                 </div>
                 <div>
-                  <reviewer.icon />
+                  <UserRound />
                   {tr('Проверит')}
-                  <b>{tr(reviewer.label)}</b>
+                  <b>{selected?.name || tr('Друг по ссылке')}</b>
                 </div>
                 {d.team && !d.me.demo && (
                   <div>
@@ -1062,11 +1063,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   )}
                 </p>
                 <p>
-                  {x.pledge ? tr('Если друг не проверит отчёт за сутки, перевод не потребуется.') : x.mode === 'social'
-                    ? tr(
-                        'Пригласите и подтвердите друга до первого отчёта, в течение суток и до исходного срока. Если друг не назначен, сомневается или не ответил за сутки, проверит администратор.',
-                      )
-                    : tr('Администратор обычно проверяет отчёт в течение суток.')}
+                  {x.pledge ? tr('Если друг не проверит отчёт за сутки, перевод не потребуется.') : selected ? tr('Друг получит уведомление после старта.') : tr('После старта отправьте другу ссылку на проверку.')}
                 </p>
               </div>
               {d.me.demo ? (
@@ -1136,20 +1133,6 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   selected={p === x.proof}
                   mark={<option.icon />}
                   choose={() => choose({ proof: p })}
-                />
-              )
-            })}
-          {menu === 'mode' &&
-            (['free', 'social'] as const).map((m) => {
-              const option = reviewers[m]
-              return (
-                <Option
-                  key={m}
-                  label={tr(option.label)}
-                  detail={tr(option.detail)}
-                  selected={m === x.mode}
-                  mark={<option.icon />}
-                  choose={() => choose({ mode: m })}
                 />
               )
             })}

@@ -73,6 +73,7 @@ export const OVERRIDABLE_FLAGS = new Set<FeatureFlagKey>([
 ])
 
 export const PILOT_READY_FLAGS: readonly FeatureFlagKey[] = [
+  'ff_pledge_p2p',
   'ff_privacy_v2',
   'ff_friends',
   'ff_invitations_v2',
@@ -89,7 +90,6 @@ export const PILOT_READY_FLAGS: readonly FeatureFlagKey[] = [
 ]
 
 export const PILOT_DISABLED_FLAGS: readonly FeatureFlagKey[] = [
-  'ff_pledge_p2p',
   'ff_multi_party',
   'ff_weekly_report_llm',
   'ff_normalized_store',

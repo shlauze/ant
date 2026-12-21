@@ -62,7 +62,7 @@ export function Policy() {
       <div className="stack smallPrint">
         <p>
           {tr(
-            'ANT — добровольный пилот для совершеннолетних. Оплаты и залогов нет. Условия фиксируются при старте. Дедлайн учитывает одну разрешённую паузу. Отмена останется в вашей статистике.',
+            'ANT для совершеннолетних. Можно начать бесплатно. Сумма добровольная, деньги переводятся вне ANT. Чек видят отправитель и получатель, для фонда — отправитель и администратор. Скройте лишние данные.',
           )}
         </p>
         <p>
@@ -72,7 +72,7 @@ export function Policy() {
         </p>
         <p>
           {tr(
-            'Не передавайте чужие персональные данные и конфиденциальные документы. По внешним ссылкам действуют правила сторонних сайтов. При пропуске срока на апелляцию есть 48 часов. Цели с ценой слова проверяет выбранный друг.',
+            'Не передавайте чужие персональные данные и конфиденциальные документы. По внешним ссылкам действуют правила сторонних сайтов. При пропуске срока на апелляцию есть 48 часов. Цели и апелляции проверяет выбранный друг.',
           )}
         </p>
         <p>
@@ -123,7 +123,7 @@ export function Auth({
           init: tg().initData,
           zone,
           accept: true,
-          preference: 'free',
+          preference:'social',
           obstacle: 'Не хочу отвечать',
           name: init || 'Участник',
           source: joinCode() ? 'invite' : 'telegram',
@@ -187,7 +187,7 @@ export function Auth({
           <img src="/ant.svg" width="66" height="15" alt="ANT" className="authBrand" />
           <span className="authBadge">
             <ShieldCheck size={13} aria-hidden />
-            {tr('Без штрафов и оплат')}
+            {tr('Без автосписаний')}
           </span>
         </div>
         <h3>
@@ -365,12 +365,6 @@ export function Auth({
               {tr('Что чаще мешает?')}
               <select
                 name="obstacle"
-                onChange={(e) => {
-                  if (e.target.value === 'Не хватает поддержки') {
-                    const select = e.target.form?.elements.namedItem('preference') as HTMLSelectElement
-                    if (select) select.value = 'social'
-                  }
-                }}
               >
                 {[
                   'Не хочу отвечать',
@@ -385,13 +379,7 @@ export function Auth({
                 ))}
               </select>
             </label>
-            <label>
-              {tr('Как удобнее начать?')}
-              <select name="preference">
-                <option value="free">{tr('Самостоятельно')}</option>
-                <option value="social">{tr('С поддержкой друга')}</option>
-              </select>
-            </label>
+            <input type="hidden" name="preference" value="social"/>
           </div>
           <SelectZone value={zone} set={setZone} />
           <Policy />
@@ -581,6 +569,7 @@ export function Evidence({ r, zone, title }: { r: Submission; zone: string; titl
 }
 export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGoal; admin?: boolean }) {
   const { d, now, open, run } = props
+  const [targetFriend,setTargetFriend]=useState('')
   const financial=g.commitmentMode==='financial'
   const [agreeLoss,setAgreeLoss]=useState(false)
   const tickNow = useClock(g.status === 'active')
@@ -639,7 +628,7 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
           tr('Результат попадёт в статистику. Следующие повторы сохранятся.'),
         ]
       : [tr('Отменить обязательство?'), tr('Оно останется в истории и повлияет на статистику.')],
-    decline: financial?[tr('Отказаться от проверки?'),tr('Перевод не потребуется')]:[tr('Передать администратору?'), tr('Назначить другого друга уже не получится.')],
+    decline: [tr('Отказаться от проверки?'),financial?tr('Перевод не потребуется'):tr('Автор сможет выбрать другого друга.')],
     renew: [tr('Заменить приглашение?'), tr('Старая ссылка перестанет работать.')],
     void: [tr('Аннулировать из-за сбоя?'), tr('Обязательство будет исключено из статистики.')],
     fraud: [tr('Подтвердить нарушение?'), tr('У автора будет 48 часов на апелляцию.')],
@@ -737,7 +726,7 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
           ? g.verified === 'self'
             ? tr('Подтверждено самостоятельно')
             : tr('Подтвердил') + ' ' + (g.reviewer?.name || tr('администратор'))
-          : tr('Проверяет') + ' ' + (g.reviewer?.name || tr('администратор'))}
+          : g.reviewer ? tr('Проверяет')+' '+g.reviewer.name : g.verificationMethod==='self'?tr('Самостоятельно'):tr('Проверка другом')}
         {g.fallback ? ' · ' + systemText(g.fallback) : ''}
       </p>
       {g.verifiedComment && <p className="notice">{g.verifiedComment}</p>}
@@ -745,6 +734,20 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
         <p className="notice">
           {g.outcome === 'missed' && g.reason === 'Пропущен срок' ? tr(g.reason) : g.reason}
         </p>
+      )}
+      {own && !financial && !g.friend && active && !g.applicant && !d.me.demo && (
+        <div className="stack">
+          {!!d.friends?.accepted.length && <>
+          <label>{tr('Кто проверит цель')}
+            <select value={targetFriend} onChange={e=>setTargetFriend(e.target.value)}>
+              <option value="">{tr('Выберите друга для проверки')}</option>
+              {d.friends.accepted.map(f=><option key={f.id} value={f.id}>{f.name} · {f.id.slice(-6)}</option>)}
+            </select>
+          </label>
+          <button className="primary" disabled={!targetFriend} onClick={()=>act('requestReviewer',{reviewerId:targetFriend})}>{tr('Назначить друга')}</button>
+          </>}
+          {!g.invite && <button className="secondary" onClick={()=>act('requestReviewer')}>{tr('Создать ссылку для друга')}</button>}
+        </div>
       )}
       {own && g.invite && (
         <div className="panel pad stack">
@@ -774,7 +777,7 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
           <small>
             {tr('До')} {fmt(inviteUntil(g), g.zone)}{' '}
             {tr(
-              'или первой отправки. Сверьте имя и код друга перед назначением. Иначе проверит администратор.',
+              'Сверьте имя и код друга перед назначением.',
             )}
           </small>
           <div className="row">
@@ -870,14 +873,12 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
           {g.nextDue ? tr('Отменить этот раз') : tr('Отменить обязательство')}
         </button>
       )}
-      {!own &&
-        ((g.status === 'submitted' && (peer || (!financial && !g.friend && admin))) ||
-          (g.status === 'appeal' && !financial && admin)) && (
+      {!own && !admin && peer && (g.status==='submitted'||(!financial && g.status==='appeal')) && (
           <>
             <label>
               {tr('Комментарий или обоснование')}
               <textarea
-                placeholder={tr('Необязательно при подтверждении; обязательно при сомнении или отказе')}
+                placeholder={g.status === 'appeal' ? tr('Обоснуйте решение по апелляции') : tr('При отказе или уточнении укажите причину')}
                 minLength={3}
                 value={reason}
                 aria-invalid={!!reasonErr}
@@ -898,19 +899,15 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
                 {tr('Подтвердить результат')}
               </button>
             )}
-            <button className="secondary" onClick={() => review(peer && !financial ? 'doubt' : 'no')}>
-              {peer && !financial
-                ? tr('Есть сомнение')
-                : g.status === 'appeal'
-                  ? tr('Оставить решение')
-                  : tr('Отклонить')}
+            <button className="secondary" onClick={() => review('no')}>
+              {g.status==='appeal'?tr('Оставить решение'):tr('Отклонить')}
             </button>
-            {admin && !peer && g.status === 'submitted' && g.due > now && (
+            {peer && g.status === 'submitted' && g.due > now && (
               <button className="secondary" onClick={() => review('update')}>
                 {tr('Запросить уточнение')}
               </button>
             )}
-            {admin && g.status === 'appeal' && (
+            {peer && g.status === 'appeal' && (
               <button className="textBtn" onClick={() => review('void')}>
                 {tr('Аннулировать из-за сбоя')}
               </button>
@@ -922,21 +919,11 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
           {tr('Отказаться от проверки')}
         </button>
       )}
-      {!financial && admin && !own && g.status !== 'void' && g.status !== 'appeal' && (
-        <button className="textBtn" onClick={() => askCmd('void')}>
-          {tr('Аннулировать из-за сбоя')}
-        </button>
-      )}
-      {!financial && admin && !own && g.status === 'confirmed' && !g.purged && (
-        <button className="textBtn danger" onClick={() => askCmd('fraud')}>
-          {tr('Зафиксировать нарушение')}
-        </button>
-      )}
       <details>
         <summary>{tr('История и условия')}</summary>
         <p>
           {financial?tr('Если друг не проверит отчёт за сутки, перевод не потребуется.'):tr(
-            'Одна пауза до отправки. Срок апелляции — 48 часов. Молчание друга передаёт проверку администратору через сутки.',
+            'На апелляцию есть 48 часов. Если друг не ответит за сутки, можно назначить другого. Отчёт сохранится.',
           )}
         </p>
         {g.audit.map((a, i) => (

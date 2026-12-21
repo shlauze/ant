@@ -1,6 +1,6 @@
-# Word at stake / Цена слова — controlled pilot
+# Word at stake / Цена слова
 
-`ff_pledge_p2p` is managed OFF by migration 006, including when `ANT_FLAGS=all`.
+Migration 007 enables friend invitations, friends and optional KZT commitments for all accounts once. Demo visitors see a preview.
 The feature records a voluntary commitment in KZT, not a payment, deposit, bank hold,
 escrow or a financial balance. ANT never sends or receives money. The selected
 recipient is a mutual friend, a current party member, or a listed fund ([DARA](https://www.dara.kz/howtohelp/online-donation/) or [AYALA](https://www.ayala.kz/ru/we-help-1/)).
@@ -8,8 +8,11 @@ The configured pilot range is 100–20,000 KZT in whole tenge. No recurring or
 group commitments, no self-review, a mutual friend checks the goal and may also receive the transfer; the cancellation
 window is 15 minutes. The goal and receipt review are separate operations.
 
-Free goals retain their existing verification options. Financial goals never
-fall back to admin review. If the reviewer declines or fails to respond within
+All new goals use a friend. For free goals, select an existing friend or send
+a review link after starting and approve the volunteer. Reviewers can be
+replaced after a timeout without deleting reports. An older goal awaiting
+staff review can use the same flow. A friend reviews appeals. Staff do not
+decide the outcome of a goal. If the reviewer declines or fails to respond within
 24 hours of the first report, the goal is voided without a transfer.
 Approval releases the pledge. A missed deadline has a 48-hour appeal window.
 Rejection of a timely report requires explicit agreement by the owner before
@@ -39,9 +42,7 @@ manually confirmed receipts and descriptive completion rates. These rates are
 not causal evidence of improved completion. No receipt metadata or amounts are
 sent to PostHog by this implementation.
 
-Rollout: review the policy and user disclosures, pilot with synthetic accounts
-only, then separately approve the feature flag for a narrowly scoped real pilot.
-Keep the flag off until these gates are satisfied. Do not roll back migration 006
-with real pledge data; disable creation while preserving existing records.
+Switch off `ff_pledge_p2p` to suspend new pledges while preserving active ones.
+Do not roll back the pledge tables with live data.
 
 Validation: `npm run build`, `npm test`, `npm run test:pledge-ui`.

@@ -163,6 +163,15 @@ try {
             for (const code of ['EN', 'KZ', 'RU']) {
               await page.locator('header .langPicker select').selectOption(code)
               await page.waitForFunction((lang) => document.documentElement.lang === lang, langCodes[code])
+              // Load localized glyphs before measuring or navigating away.
+              await page.evaluate(async (language) => {
+                await new Promise(resolve => requestAnimationFrame(resolve))
+                if (language === 'KZ') {
+                  const faces = await document.fonts.load('400 16px "Inter Variable"', 'Қазақ')
+                  if (!faces.length) throw new Error('Missing Inter font for Kazakh text')
+                }
+                await document.fonts.ready
+              }, code)
               await check(`home-${code}`)
             }
           }

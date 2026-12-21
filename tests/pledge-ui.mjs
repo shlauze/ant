@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,15 +19,6 @@ const env = {
   ANT_REMOTE_BACKUP_MODE: 'off',
   ANT_EMAIL_MODE: 'off',
 }
-execFileSync(
-  process.execPath,
-  [
-    '--input-type=module',
-    '-e',
-    "import {setFeatureFlag} from './server/flags.ts';setFeatureFlag('ff_pledge_p2p',true)",
-  ],
-  { env },
-)
 const server = spawn(process.execPath, ['server/main.ts'], { env, stdio: ['ignore', 'pipe', 'inherit'] })
 let browser
 try {
@@ -55,6 +46,12 @@ try {
     .getByTestId('push-onboarding')
     .getByRole('button', { name: 'Не сейчас', exact: true })
     .click()
+  await page.getByTestId('pledge-intro').getByRole('button', { name: 'Дать слово' }).click()
+  const setup = page.getByTestId('peer-setup')
+  assert.equal(await setup.getByRole('checkbox', { name: 'Цена слова' }).isDisabled(), true)
+  await setup.getByRole('button', { name: 'Добавить друга' }).click()
+  await page.getByRole('button', { name: 'Создать приглашение в друзья' }).waitFor()
+  await page.keyboard.press('Escape')
   const peer = await browser.newContext()
   const send = async (request, path, data) => {
     const res = await request.post(url + '/api/' + path, {
