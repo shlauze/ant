@@ -590,6 +590,12 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
     peer = g.friend === d.me.id
   const active = isOpen(g),
     last = g.submissions.at(-1)
+  const savePrivacy = (field: 'hideTitle' | 'hideFailure', value: boolean) =>
+    run(
+      { action: 'goalPrivacy', id: g.id, version: g.version, privacy: { [field]: value } },
+      tr('Изменения сохранены'),
+      true,
+    )
   const act = (action: string, more = {}) => {
     if (['void', 'fraud'].includes(action) && reason.trim().length < 3) {
       setReasonErr(tr('Укажите причину не менее трёх символов'))
@@ -837,7 +843,9 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
         <button className="secondary wide" disabled={!agreeLoss} onClick={()=>act('acceptPledgeFailure',{accept:true})}>{tr('Перейти к расчёту')}</button></section>}
       {own && g.status === 'failed' && !g.resolved && !g.appeal && (now < g.failedAt! + day * 2 || (financial&&g.outcome==='rejected')) && (
         <button className="secondary wide" onClick={() => open('appeal', g.id)}>
-          {tr('Обжаловать до')} {fmt(g.failedAt! + day * 2, g.zone)}
+          {financial && g.outcome === 'rejected'
+            ? tr('Оспорить решение друга')
+            : <>{tr('Обжаловать до')} {fmt(g.failedAt! + day * 2, g.zone)}</>}
         </button>
       )}
       {own && g.status === 'active' && !g.pause && (
@@ -851,21 +859,25 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
         </button>
       )}
       {own && d.features?.ff_privacy_v2 && !d.me.demo && (
-        <button
-          className="textBtn"
-          onClick={() =>
-            act('goalPrivacy', {
-              privacy: {
-                hideTitle: !(g.hideTitle ?? d.privacy?.hideTitles),
-                hideFailure: !(g.hideFailure ?? d.privacy?.hideFailures),
-              },
-            })
-          }
-        >
-          {(g.hideTitle ?? d.privacy?.hideTitles)
-            ? tr('Показать название и итог')
-            : tr('Скрыть название и провал')}
-        </button>
+        <fieldset className="goalPrivacy" data-testid="goal-privacy">
+          <legend>{tr('Видимость')}</legend>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={g.hideTitle ?? Boolean(d.privacy?.hideTitles)}
+              onChange={(e) => savePrivacy('hideTitle', e.target.checked)}
+            />
+            {tr('Скрыть название от других')}
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={g.hideFailure ?? Boolean(d.privacy?.hideFailures)}
+              onChange={(e) => savePrivacy('hideFailure', e.target.checked)}
+            />
+            {tr('Скрыть провал от других')}
+          </label>
+        </fieldset>
       )}
       {own && !active && !g.nextDue && (
         <button className="primary" onClick={() => open('new', g.id)}>

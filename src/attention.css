@@ -1,0 +1,80 @@
+.attentionCard {
+  min-width: 0;
+  padding: 15px 18px 4px;
+  border: 1px solid var(--line2);
+  border-radius: 18px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.attentionCard h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.attentionCard h2 span {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 20px;
+  font-size: 13px;
+  color: var(--green);
+  background: var(--soft);
+  vertical-align: 1px;
+}
+.attentionCard button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 12px 0;
+  gap: 12px;
+  color: var(--fg);
+  line-height: 1.4;
+}
+.attentionCard button > span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  font-size: 14px;
+}
+.attentionCard strong {
+  color: var(--green);
+  font-size: 16px;
+}
+.attentionCard button:hover strong {
+  text-decoration: underline;
+}
+.attentionCard button svg {
+  flex-shrink: 0;
+}
+.attentionCard small,
+.attentionCard summary {
+  color: var(--sub);
+}
+.attentionCard summary,
+.attentionCard details button {
+  border-top: 1px solid var(--line);
+}
+.attentionCard summary {
+  cursor: pointer;
+  padding: 12px 0;
+  min-height: 44px;
+  font-size: 14px;
+}
+.goalPrivacy {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+}
+.goalPrivacy legend {
+  padding-inline: 5px;
+  font-weight: 600;
+}
+.goalPrivacy .check {
+  min-height: 44px;
+  align-items: center;
+  cursor: pointer;
+}

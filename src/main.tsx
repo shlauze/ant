@@ -1,3 +1,4 @@
+import { alertDestination } from './attention'
 import './plans.css'
 import { tr, systemText, localizedDemo, ensureLanguage } from './language'
 import { lazy, Suspense, useMemo, useEffect, useState, useRef } from 'react'
@@ -165,7 +166,10 @@ function App() {
     localStorage.setItem('ant.install', '1')
   }
   const close = () => {
-    if (['register', 'login', 'access'].includes(modal.name)) after.current = ''
+    if (['register', 'login', 'access'].includes(modal.name)) {
+      if (after.current === 'alert') clearAlertLink()
+      after.current = ''
+    }
     if (modal.name === 'install') hideInstall()
     if (modal.name === 'join') {
       clearJoinCode()
@@ -241,6 +245,18 @@ function App() {
     }
     return state
   }
+  function clearAlertLink() {
+    const url = new URL(location.href)
+    url.searchParams.delete('alert')
+    history.replaceState(history.state, '', url)
+  }
+  function openAlert(state: Data, id: string) {
+    const route = alertDestination(state, id)
+    open(route.name, route.name === 'detail' ? route.id : '')
+    if (route.name === 'notifications' && route.unavailable) {
+      say(tr('Ссылка больше недоступна. Проверьте свои уведомления.'))
+    }
+  }
   function link(state: Data) {
     const jCode = joinCode()
     if (jCode) {
@@ -267,11 +283,14 @@ function App() {
     const url = new URL(location.href)
     const aid = url.searchParams.get('alert')
     if (aid) {
-      const a = state.alerts.find((n) => n.id === aid)
-      if (a) {
-        if (a.category === 'reports' || a.groupKey?.startsWith('weekly:')) open('weeklyReport')
-        else open(a.target ? 'detail' : 'notifications', a.target)
+      if (state.me.demo) {
+        // Keep the destination across reloads and sign-in retries until the user cancels.
+        after.current = 'alert'
+        open('login')
+        return
       }
+      clearAlertLink()
+      openAlert(state, aid)
     } else if (url.searchParams.get('new') === '1') {
       url.searchParams.delete('new')
       history.replaceState(history.state, '', url)
@@ -532,6 +551,8 @@ function App() {
     stateEtag.current = ''
     const state = await refresh()
     const resume = after.current
+    after.current = ''
+    say(tr('Вы вошли в ANT'))
     setSetup('')
     go('home')
     if ((resume === 'new' || resume === 'editDraft') && previous) {
@@ -546,12 +567,10 @@ function App() {
     else if (resume === 'telegram') open('telegram')
     else if (resume === 'party') go('party')
     else link(state)
-    after.current = ''
     if (registered && !state.me.demo) {
       try { localStorage.setItem('ant.push.onboarding.' + state.me.id, 'pending') } catch {}
       setPendingPushUser(state.me.id)
     }
-    say(tr('Вы вошли в ANT'))
   }
   async function logout() {
     try {
@@ -843,12 +862,8 @@ function App() {
                         key={a.id}
                         className="row lined"
                         onClick={async () => {
-                          await run({ action: 'read', id: a.id }, '', true)
-                          if (a.category === 'reports' || a.groupKey?.startsWith('weekly:')) {
-                            open('weeklyReport')
-                          } else if (a.target) {
-                            open('detail', a.target)
-                          }
+                          const ok = await run({ action: 'read', id: a.id }, '', true)
+                          if (ok && ref.current) openAlert(ref.current, a.id)
                         }}
                       >
                         <Bell className={a.read ? '' : 'accent'} size={19} />

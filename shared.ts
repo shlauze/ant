@@ -766,6 +766,9 @@ export type AdminData = {
 export function isOpen(g: Goal) {
   return ['active', 'paused', 'submitted', 'appeal'].includes(g.status)
 }
+export function reviewDeadline(g: Goal) {
+  return Math.max(g.submissions[0].at, g.assignedAt ?? 0) + day
+}
 export function inviteUntil(g: Goal) {
   const expiry = (g.invitedAt ?? g.created) + day
   return g.status === 'submitted' || g.status === 'appeal' ? expiry : Math.min(expiry, g.due)
