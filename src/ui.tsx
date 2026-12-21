@@ -1,3 +1,5 @@
+import { nextActions, type NextAction } from './attention'
+import './attention.css'
 import { PledgeHomeBanner, formatKzt } from './pledge'
 import { tr, calendarText, dayName, scheduleLabel } from './language'
 import { DailyColony } from './daily-colony'
@@ -902,7 +904,17 @@ export function Home(props: Props) {
   const isUrgentFocus = Boolean(
     focusGoal && focusGoal.due - now > 0 && focusGoal.due - now <= 2 * 3600_000,
   )
-  const hasOpen = !focusGoal && d.mine.some(isOpen)
+  const actions = useMemo(() => nextActions(d, now), [d, now])
+  const actionButton = ({ goal, label, until }: NextAction) => (
+    <button type="button" key={goal.id} onClick={() => open('detail', goal.id)}>
+      <span>
+        <strong>{tr(label)}</strong>
+        <span>{goal.title}</span>
+        {until && <small>{tr('До')} {fmt(until, d.me.zone, now)}</small>}
+      </span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </button>
+  )
   return (
     <>
       <section className="hero">
@@ -934,7 +946,9 @@ export function Home(props: Props) {
             </button>
           ) : (
             <p className="heroSub">
-              {hasOpen
+              {actions.length
+                ? tr('Есть задачи для вас.')
+                : d.mine.length
                 ? tr('Срочных дедлайнов нет — можно закрепить следующий шаг.')
                 : tr('Зажги первую ячейку недели — начни с одного обещания.')}
             </p>
@@ -957,6 +971,18 @@ export function Home(props: Props) {
           </div>
         </div>
       </section>
+      {actions.length > 0 && (
+        <section className="attentionCard" data-testid="attention" aria-label={tr('Требует внимания')}>
+          <h2>{tr('Требует внимания')} <span>{actions.length}</span></h2>
+          {actionButton(actions[0])}
+          {actions.length > 1 && (
+            <details>
+              <summary>{tr('Другие задачи')} ({actions.length - 1})</summary>
+              {actions.slice(1).map(actionButton)}
+            </details>
+          )}
+        </section>
+      )}
       <PledgeHomeBanner d={d} run={props.run} open={open}/>
       <button type="button" className="membershipLink" onClick={()=>open(d.insights?'insights':'plans')}>
         <span><b>ANT {d.access?.plan==='party'?'Party':'Pro'}</b> · {d.insights?tr('ИИ-партнёр и аналитика'):tr('Тарифы и возможности')}</span><ChevronRight size={17} aria-hidden="true"/>

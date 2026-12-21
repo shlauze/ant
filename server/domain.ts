@@ -15,6 +15,7 @@ import {
   day,
   hour,
   inviteUntil,
+  reviewDeadline,
   isOpen,
   localTime,
   nextDeadline,
@@ -274,9 +275,7 @@ export function fallback(s: Store, g: Goal, why: string, t = Date.now()) {
   systemNotify(s, g.owner, 'Выберите друга для проверки', g, false, t)
   logEvent(s, g.owner, 'partner_fallback', g)
 }
-export function reviewDeadline(g: Goal) {
-  return Math.max(g.submissions[0].at, g.assignedAt ?? 0) + day
-}
+export { reviewDeadline }
 function checkFriend(s: Store, owner: string, reviewer: string) {
   check(reviewer!==owner && areFriends(owner,reviewer) && !isBlockedBetween(owner,reviewer) &&
     s.users.some(a=>a.id===reviewer && !a.demo && !a.blocked), 'Выберите друга для проверки',403)
