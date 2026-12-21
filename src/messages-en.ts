@@ -1,7 +1,7 @@
 export const en: Record<string, string> = {
   'Требует внимания': 'Needs attention',
   'Другие задачи': 'Other tasks',
-  'Ниже есть задачи, которые ждут вашего решения.': 'Check the tasks below that need your attention.',
+  'Есть задачи для вас.': 'You have tasks to review.',
   'Рассмотреть апелляцию': 'Review appeal',
   'Проверить отчёт': 'Review submission',
   'Уточнить отчёт': 'Update submission',

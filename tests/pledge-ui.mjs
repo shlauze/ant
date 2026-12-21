@@ -89,6 +89,8 @@ try {
   await page.getByRole('button', { name: 'Новое обязательство', exact: true }).last().click()
   const box = page.getByTestId('pledge-composer')
   await box.waitFor()
+  await page.getByRole('button', { name: /Формат отчёта/ }).click()
+  await page.getByRole('button', { name: 'Текст', exact: true }).last().click()
   const privacy = page.locator('.taskSettings > details summary')
   await privacy.click()
   await page.getByLabel('Скрыть название от других').check()
@@ -164,6 +166,28 @@ try {
   assert.equal(updated.hideTitle, false)
   assert.equal(updated.hideFailure, true)
   await page.screenshot({ path: 'qa/goal-privacy.png', animations: 'disabled' })
+  await send(page.request, 'do', {
+    action: 'submit',
+    id: updated.id,
+    version: updated.version,
+    report: { text: 'Synthetic evidence', links: [], files: [] },
+  })
+  const submitted = (await peer.request.get(url + '/api/state').then((r) => r.json())).reviews[0]
+  await send(peer.request, 'do', {
+    action: 'review',
+    id: submitted.id,
+    version: submitted.version,
+    decision: 'no',
+    reason: 'Synthetic reviewer decision',
+  })
+  await page.reload()
+  await page.getByTestId('pledge-home').getByRole('button', { name: /Расчёт приостановлен/ }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText('Оспорить решение друга', { exact: true }).waitFor()
+  assert.equal(await dialog.getByText(/Обжаловать до/).count(), 0)
+  assert.equal(await dialog.getByRole('button', { name: 'Перейти к расчёту' }).isDisabled(), true)
+  await dialog.getByText('Оспорить решение друга', { exact: true }).click()
+  await dialog.getByRole('button', { name: 'Подать апелляцию' }).waitFor()
   assert.deepEqual(errors, [])
   console.log('Pledge browser flow passed at 1280, 768, 390 and 320 px')
 } finally {
