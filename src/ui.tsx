@@ -696,7 +696,7 @@ export const Deadline = memo(function Deadline({
         <div className="verifier">
           <span>
             {g.reviewer ? <Avatar a={g.reviewer} size={28} /> : <CheckCheck size={18} />}
-            {tr('Проверяет')} {g.reviewer?.name || tr('администратор')}
+            {g.reviewer ? tr('Проверяет')+' '+g.reviewer.name : g.verificationMethod==='self'?tr('Самостоятельно'):tr('Проверка другом')}
           </span>
           <small>· {dueTimeLabel}</small>
         </div>

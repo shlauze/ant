@@ -65,7 +65,7 @@ test('Пауза не редактирует исходный срок и не �
   tick(s, g.due + 1)
   assert.equal(g.outcome, 'missed')
 })
-test('Срок включителен, молчание друга ведёт к резервной проверке. Зачёт в исходной неделе', () => {
+test('Срок включителен, при молчании можно назначить нового друга. Зачёт в исходной неделе', () => {
   const { g, s, act, report, peer, author, admin, assign } = fixture()
   assign()
   act('submit', { report }, author, g.due)
@@ -73,8 +73,15 @@ test('Срок включителен, молчание друга ведёт к
   assert.equal(g.status, 'submitted')
   assert.equal(view(s, peer).reviews.length, 0)
   assert.throws(() => act('review', { decision: 'yes' }, peer))
-  act('review', { decision: 'yes' }, admin, g.due + day)
-  assert.equal(g.verified, 'moderator')
+  assert.throws(()=>act('review',{decision:'yes'},admin,g.due+day))
+  const next={...peer,id:'next-peer',alerts:[]}
+  s.users.push(next)
+  act('requestReviewer',{},author,g.due+day+1)
+  act('enter',{code:g.invite},next,g.due+day+2)
+  act('assign',{},author,g.due+day+3)
+  tick(s,g.due+day+4)
+  act('review',{decision:'yes'},next,g.due+day+5)
+  assert.equal(g.verified,'peer')
   assert.equal(g.acceptedAt, g.due)
   assert.equal(stats([g], author.zone, g.due + day).rate, 100)
   assert.equal(week(g.acceptedAt!), week(g.due))
@@ -92,12 +99,14 @@ test('Самопроверка, чужая проверка, старые вер
   assert.throws(() => act('review', { decision: 'yes' }, peer))
 })
 test('Нет заднего числа для пропуска и нет повторной апелляции', () => {
-  const { g, s, act, report, admin } = fixture()
+  const { g, s, act, report, admin, peer, assign } = fixture()
+  assign()
   tick(s, g.due + 1)
   assert.throws(() => act('appeal', { report }, undefined, g.failedAt! + 2 * day))
   act('appeal', { report }, undefined, g.due + hour)
   assert.throws(() => act('resolve', { reason: 'Принято', decision: 'yes' }, admin, g.due + hour))
-  act('resolve', { reason: 'Нет отчёта', decision: 'no' }, admin, g.due + hour)
+  assert.throws(()=>act('resolve',{reason:'Нет отчёта',decision:'no'},admin,g.due+hour))
+  act('resolve', { reason: 'Нет отчёта', decision: 'no' }, peer, g.due + hour)
   assert.throws(() => act('appeal', { report }, undefined, g.due + hour))
 })
 test('Лимит открытых обязательств и продление при отмене', () => {
@@ -187,31 +196,24 @@ test('Закрытый peer-контракт сохраняет отметку �
   const visible = view(s, s.users[0]).mine.find((x) => x.id === g.id)!
   assert.equal(visible.reviewer?.name, 'Участник удалён')
 })
-test('Модерация: doubt, update, void, fraud, пересмотр апелляции очищает outcome и пересчитывает ANT Score', () => {
-  const { g, s, act, report, peer, admin, assign } = fixture()
+test('Только друг уточняет, отклоняет и пересматривает отчёт',()=>{
+  const {g,s,act,report,peer,admin,assign}=fixture()
   assign()
-  act('submit', { report })
-  act('review', { decision: 'doubt', reason: 'Нечёткое фото' }, peer)
-  assert.equal(g.friend, undefined)
-  assert.match(g.fallback || '', /Есть сомнение/)
-  act('review', { decision: 'update', reason: 'Добавьте детали' }, admin)
-  assert.equal(g.requested, true)
-  act('submit', { report: { ...report, text: 'Обновлённый план' } })
-  assert.equal(g.requested, false)
-  act('review', { decision: 'yes' }, admin)
-  assert.equal(g.status, 'confirmed')
-  act('fraud', { reason: 'Повторное использование чужого отчёта' }, admin)
-  assert.equal(g.status, 'failed')
-  assert.equal(g.outcome, 'fraud')
-  act('appeal', { report: { ...report, text: 'Это оригинальная работа' } })
-  act('resolve', { decision: 'yes', reason: 'Апелляция принята' }, admin)
-  assert.equal(g.status, 'confirmed')
-  assert.equal(g.outcome, undefined)
-  assert.equal(g.failedAt, undefined)
-  assert.doesNotThrow(() => act('fraud', { reason: 'Новое нарушение' }, admin))
-  const logActions = s.logs.map((l) => l.action)
-  assert(!logActions.includes('fraud'))
-  assert(!logActions.includes('resolve'))
+  act('submit',{report})
+  assert.throws(()=>act('review',{decision:'update',reason:'Больше данных'},admin))
+  act('review',{decision:'update',reason:'Укажите дату'},peer)
+  assert.equal(g.requested,true)
+  act('submit',{report:{...report,text:'План и дата'}})
+  assert.equal(g.requested,false)
+  act('review',{decision:'no',reason:'Нет раздела'},peer)
+  act('appeal',{report})
+  assert.equal(view(s,peer).reviews[0].appeal?.text, report.text)
+  assert.throws(()=>act('resolve',{decision:'yes',reason:'Принимаю'},admin))
+  act('resolve',{decision:'yes',reason:'Раздел найден'},peer)
+  assert.equal(g.status,'confirmed')
+  assert.equal(g.outcome,undefined)
+  assert.throws(()=>act('fraud',{reason:'Нарушение'},admin))
+  assert.throws(()=>act('void',{reason:'Ошибка'},admin))
 })
 test('Приоритет напоминаний сортирует проверки друга по сроку проверки, а не по due цели', () => {
   const s = empty()
@@ -322,6 +324,8 @@ test('ANT Score, pending streak и пати: лимиты, реакции и м�
       due - 2 * hour,
     )
     const goal = s.goals[0]
+    perform(s,peer,'test',{action:'enter',code:goal.invite},due-2*hour+1)
+    perform(s,author,'test',{action:'assign',id:goal.id,version:goal.version},due-2*hour+2)
     perform(
       s,
       author,
@@ -336,7 +340,7 @@ test('ANT Score, pending streak и пати: лимиты, реакции и м�
     )
     perform(
       s,
-      admin,
+      peer,
       'test',
       { action: 'review', id: goal.id, version: goal.version, decision: 'yes' },
       due,
@@ -347,7 +351,7 @@ test('ANT Score, pending streak и пати: лимиты, реакции и м�
   assert.equal(st.streak, 5)
   assert.equal(st.bestStreak, 5)
   const av = adminView(s, admin)
-  assert.equal(av.metrics['Самостоятельно · в срок'], '5 / 5 · 100%')
+  assert.equal(av.metrics['С другом · в срок'], '5 / 5 · 100%')
   assert.equal(av.metrics['Резервная проверка · в срок'], 'Нет данных')
   // Party creation, join, support, leave
   perform(s, author, 'test', { action: 'party', name: 'Команда' }, baseNow)

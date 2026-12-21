@@ -64,6 +64,7 @@ import {
   getRelationshipSets,
   isActivePartnershipBetween,
   isBlockedBetween,
+  areFriends,
   listFriends,
   listInvitations,
   parseGoalPrivacyPatch,
@@ -257,15 +258,23 @@ export function fallback(s: Store, g: Goal, why: string, t = Date.now()) {
     systemNotify(s,g.owner,'Проверка прекращена без перевода',g,false,t)
     return
   }
-  if (g.friend) systemNotify(s, g.friend, 'Проверка передана администратору')
   g.fallback = why
   delete g.friend
   delete g.invite
   delete g.candidate
-  record(g, 'system', 'Проверяет администратор', why, t)
-  if (g.submissions.length) g.escalated = t
-  systemNotify(s, g.owner, 'Проверка передана администратору. ' + why, g)
+  delete g.assignedAt
+  g.mode='social'
+  g.verificationMethod='friend'
+  record(g, 'system', 'Нужен другой проверяющий', why, t)
+  systemNotify(s, g.owner, 'Выберите друга для проверки', g, false, t)
   logEvent(s, g.owner, 'partner_fallback', g)
+}
+function reviewDeadline(g: Goal) {
+  return Math.max(g.submissions[0].at, g.assignedAt ?? 0) + day
+}
+function checkFriend(s: Store, owner: string, reviewer: string) {
+  check(reviewer!==owner && areFriends(owner,reviewer) && !isBlockedBetween(owner,reviewer) &&
+    s.users.some(a=>a.id===reviewer && !a.demo && !a.blocked), 'Выберите друга для проверки',403)
 }
 export function quiet(u: Account, t: number) {
   if (u.quiet === u.endQuiet) return false
@@ -287,7 +296,6 @@ function rollSchedules(s: Store, t: number) {
       title,
       result,
       proof,
-      mode,
       category,
       zone,
       shared,
@@ -309,7 +317,8 @@ function rollSchedules(s: Store, t: number) {
         title,
         result,
         proof,
-        mode,
+        mode:'social',
+        verificationMethod:'friend',
         category,
         zone,
         shared,
@@ -330,7 +339,7 @@ function rollSchedules(s: Store, t: number) {
         audit: [],
         nextDue: nextDeadline(repeat, zone, due + 1),
       }
-      if (mode === 'social' && s.flags.invites && !owner?.blocked) g.invite = id()
+      if (s.flags.invites && !owner?.blocked) g.invite = id()
       record(g, 'system', 'Новый повтор', undefined, createdAt)
       created.push(g)
       current = g
@@ -378,7 +387,7 @@ export function tick(s: Store, t: number) {
       fallback(s, g, 'Время приглашения истекло', t)
       dirty = true
     }
-    if (g.status === 'submitted' && g.friend && g.submissions[0].at + day <= t) {
+    if (g.status === 'submitted' && g.friend && reviewDeadline(g) <= t) {
       fallback(s, g, 'Друг не ответил за 24 часа', t)
       dirty = true
     }
@@ -402,7 +411,7 @@ export function tick(s: Store, t: number) {
       ).length
       let left = 3 - count
       if (left <= 0) continue
-      const whenOf = (g: Goal) => (g.friend === u.id ? g.submissions[0].at + day : g.due)
+      const whenOf = (g: Goal) => (g.friend === u.id ? reviewDeadline(g) : g.due)
       candidates.sort((a, b) => whenOf(a) - whenOf(b))
       for (const g of candidates) {
         if (left <= 0) break
@@ -450,12 +459,8 @@ export function tick(s: Store, t: number) {
   return dirty
 }
 export function canReview(g: Goal, u: Account) {
-  return (
-    g.owner !== u.id &&
-    (g.commitmentMode!=='financial'||(g.friend===u.id&&!u.blocked&&!isBlockedBetween(g.owner,u.id))) &&
-    ((g.status === 'submitted' && (g.friend ? g.friend === u.id : u.admin)) ||
-      (g.status === 'appeal' && u.admin))
-  )
+  return g.owner!==u.id && g.friend===u.id && !u.blocked && !isBlockedBetween(g.owner,u.id) &&
+    (g.status==='submitted'||g.status==='appeal')
 }
 export function view(s: Store, u: Account, code?: string, now = Date.now()): Data {
   const usersById = new Map(s.users.map((a) => [a.id, a]))
@@ -475,7 +480,7 @@ export function view(s: Store, u: Account, code?: string, now = Date.now()): Dat
   if (activePartnerId) relevantOwnerIds.add(activePartnerId)
   if (p) for (const mid of p.members) relevantOwnerIds.add(mid)
   const reviewCandidates = s.goals.filter(
-    (g) => g.friend === u.id && (['active', 'paused', 'submitted'].includes(g.status) || (g.commitmentMode==='financial' && g.status==='appeal')),
+    (g) => g.friend === u.id && (['active', 'paused', 'submitted'].includes(g.status) || g.status==='appeal'),
   )
   for (const g of reviewCandidates) relevantOwnerIds.add(g.owner)
   const privacyMap = getPrivacyMap([...relevantOwnerIds])
@@ -815,6 +820,12 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       personal()
       check(s.flags.activation, 'Новые обязательства временно приостановлены')
       const x = terms.parse(b.terms)
+      x.mode = 'social'
+      const reviewerId = b.reviewerId === undefined ? undefined : token.parse(b.reviewerId)
+      if (reviewerId) {
+        check(!b.assignPartner && b.pledge===undefined)
+        checkFriend(s, uid, reviewerId)
+      }
       check(b.accept === true, 'Подтвердите условия')
       if (x.repeat) {
         check(
@@ -867,9 +878,8 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
         policy: 'v1',
         scope: 'solo',
         commitmentMode: 'free',
-        verificationMethod:
-          x.mode === 'social' ? 'friend' : isFeatureEnabled('ff_self_verify', uid) ? 'self' : 'admin',
-        ...(partnerId ? { friend: partnerId } : { invite: x.mode === 'social' ? id() : undefined }),
+        verificationMethod: 'friend',
+        ...(reviewerId ? {friend:reviewerId} : partnerId ? {friend:partnerId} : {invite:id()}),
         ...(resolvedVisibility ? { visibility: resolvedVisibility } : {}),
         ...(privacyOn && hideFailure !== undefined ? { hideFailure } : {}),
         ...(privacyOn && hideTitle !== undefined ? { hideTitle } : {}),
@@ -885,6 +895,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
         if(!partnerId) systemNotify(s,g.friend!,'Вас выбрали для проверки цели с ценой слова',g,false,t,uid)
       }
       record(g, uid, 'Условия приняты', undefined, t)
+      if(reviewerId) systemNotify(s,reviewerId,'Вас выбрали для проверки цели',g,false,t,uid)
       if (partnerId) {
         record(g, uid, 'Назначен партнёр ответственности', undefined, t)
         notify(s, partnerId, 'Ваш партнёр назначил вас проверяющим', g, false, t, uid)
@@ -1414,7 +1425,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
   const own = () => check(uid === g.owner, 'Доступ только автору', 403)
   const change = (what: string, why?: string) => record(g, uid, what, why, t)
   const confirm = (
-    by: 'peer' | 'partner' | 'moderator',
+    by: 'peer' | 'partner',
     props?: Record<string, string | number | boolean | null | undefined>,
     comment?: string,
   ) => {
@@ -1423,7 +1434,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
     g.status = 'confirmed'
     g.acceptedAt = r.at
     g.verified = by
-    g.verificationMethod = by === 'moderator' ? 'admin' : 'friend'
+    g.verificationMethod = 'friend'
     if (comment) g.verifiedComment = comment
     delete g.reason
     delete g.outcome
@@ -1446,12 +1457,41 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       event('series_stopped', g)
       return
     }
+    case 'requestReviewer': {
+      own()
+      allowed()
+      personal()
+      check(s.flags.invites && isOpen(g) && !g.friend && g.commitmentMode!=='financial')
+      const target = b.reviewerId===undefined ? undefined : token.parse(b.reviewerId)
+      if (target) checkFriend(s,uid,target)
+      g.mode='social'
+      g.verificationMethod='friend'
+      delete g.candidate
+      delete g.fallback
+      if (target) {
+        g.friend=target
+        g.assignedAt=t
+        delete g.invite
+        change('Друг назначен')
+        systemNotify(s,target,'Вас выбрали для проверки цели',g,false,t,uid)
+      } else {
+        g.invite=id()
+        g.invitedAt=t
+        change('Ссылка заменена')
+      }
+      return
+    }
     case 'assign':
       own()
       check(g.candidate && g.invite && t < inviteUntil(g) && g.candidate !== uid)
       check(!isBlockedBetween(uid, g.candidate), 'Пользователь недоступен', 403)
       assertAssignedReviewer(g,g.candidate)
+      check(!g.friend && isOpen(g) && s.users.some(a=>a.id===g.candidate&&!a.blocked&&!a.demo))
       g.friend = g.candidate
+      g.assignedAt=t
+      g.mode='social'
+      g.verificationMethod='friend'
+      delete g.fallback
       delete g.invite
       delete g.candidate
       change('Друг назначен')
@@ -1535,6 +1575,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       check(!isBlockedBetween(uid, partnerId), 'Пользователь недоступен', 403)
       assertAssignedReviewer(g,partnerId)
       g.friend = partnerId
+      g.assignedAt=t
       delete g.invite
       delete g.candidate
       if (!g.visibility || g.visibility === 'private') g.visibility = 'partner'
@@ -1609,7 +1650,12 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       )
       check(g.submissions.length < 30, 'Слишком много версий')
       const r = submission(space, uid, b.report, t, g)
-      if (g.invite) fallback(s, g, 'Друг не назначен к моменту подачи', t)
+      if (!g.friend && g.commitmentMode!=='financial' && !g.invite && s.flags.invites) {
+        g.invite=id()
+        g.invitedAt=t
+        g.mode='social'
+        g.verificationMethod='friend'
+      }
       g.submissions.push(r)
       g.status = 'submitted'
       g.requested = false
@@ -1621,7 +1667,6 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
     }
     case 'review': {
       check(g.status === 'submitted' && canReview(g, u), 'Проверка передана или уже завершена', 403)
-      const peer = g.friend === uid
       assertAssignedReviewer(g,uid)
       if (b.decision === 'yes') {
         const comment =
@@ -1630,12 +1675,10 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
             : typeof b.reason === 'string' && b.reason.trim()
               ? b.reason.trim().slice(0, 600)
               : ''
-        const activePartner = peer && isActivePartnershipBetween(uid, g.owner)
+        const activePartner = isActivePartnershipBetween(uid, g.owner)
         const r = g.submissions.at(-1)!
-        const coi = peer
-          ? checkPartnerConflictOfInterest(s, g, uid, r.at, t)
-          : { verificationTimeMs: Math.max(0, t - r.at), flagged: false }
-        const verifiedBy = peer ? (activePartner ? 'partner' : 'peer') : 'moderator'
+        const coi = checkPartnerConflictOfInterest(s, g, uid, r.at, t)
+        const verifiedBy = activePartner ? 'partner' : 'peer'
         confirm(
           verifiedBy,
           {
@@ -1650,15 +1693,15 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
         )
         change('Подтверждено', comment || undefined)
         notify(s, g.owner, 'Результат подтверждён · ' + g.title + (comment ? ' · ' + comment : ''), g)
-      } else if (peer && b.decision === 'doubt' && g.commitmentMode!=='financial') {
+      } else if (b.decision === 'doubt' && g.commitmentMode!=='financial') {
         const why = reason()
         fallback(s, g, 'Есть сомнение. ' + why, t)
         event('review_doubtful', g)
-      } else if (!peer && b.decision === 'update' && g.due > t) {
+      } else if (b.decision === 'update' && g.due > t) {
         g.requested = true
         change('Нужно уточнение', reason())
         notify(s, g.owner, 'Нужно уточнение. ' + reason(), g)
-      } else if ((!peer || g.commitmentMode==='financial') && b.decision === 'no') {
+      } else if (b.decision === 'no') {
         g.status = 'failed'
         g.reason = reason()
         g.failedAt = t
@@ -1681,7 +1724,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       g.appeal = submission(space, uid, b.report, t, g, true)
       g.status = 'appeal'
       change('Апелляция подана')
-      if(g.commitmentMode==='financial' && g.friend) systemNotify(s,g.friend,'Друг оспорил результат',g,false,t,uid)
+      if(g.friend) systemNotify(s,g.friend,'Друг оспорил результат',g,false,t,uid)
       event('appeal_opened', g)
       return
     case 'acceptPledgeFailure':
@@ -1699,53 +1742,25 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       change('Спор закрыт без перевода')
       systemNotify(s,g.owner,'Спор закрыт без перевода',g,false,t)
       return
-    case 'resolve':
-    case 'void':
-    case 'fraud': {
-      admin()
-      check(g.commitmentMode!=='financial','Проверить может только назначенный друг',403)
-      check(uid !== g.owner)
-      assertAssignedReviewer(g,uid)
-      const why = reason()
-      if (action === 'resolve') {
-        check(g.status === 'appeal')
-        g.resolved = t
-        if (b.decision === 'yes') confirm('moderator')
-        else if (b.decision === 'no') {
-          g.status = 'failed'
-          syncGroupParticipantFromGoal(s, g, t)
-        } else if (b.decision === 'void') {
-          g.status = 'void'
-          syncGroupParticipantFromGoal(s, g, t)
-        } else check(false)
-        event('appeal_resolved', g)
-      } else if (action === 'fraud') {
-        check(g.status === 'confirmed' && !g.purged && g.outcome !== 'fraud')
-        g.outcome = 'fraud'
-        g.failedAt = t
-        delete g.resolved
-        delete g.appeal
-        g.status = 'failed'
-        logEvent(s, g.owner, 'contract_failed', g, { ...cohortProps(g), reason: 'fraud' })
-        syncGroupParticipantFromGoal(s, g, t)
-      } else {
-        check(g.status !== 'void')
-        g.status = 'void'
-        delete g.invite
-        syncGroupParticipantFromGoal(s, g, t)
-      }
-      g.reason = why
-      change(action === 'resolve' ? 'Апелляция рассмотрена' : 'Административное решение', why)
-      systemNotify(s, g.owner, 'Решение администратора · ' + g.title, g, false, t, uid)
-      audit(
-        s,
-        uid,
-        { resolve: 'Решение по апелляции', void: 'Аннулирование', fraud: 'Фиксация нарушения' }[action],
-        g.id,
-        why,
-      )
+    case 'resolve': {
+      check(g.commitmentMode!=='financial' && g.status==='appeal' && canReview(g,u),'Проверить может только назначенный друг',403)
+      const why=reason()
+      if (b.decision==='yes') confirm('peer')
+      else if (b.decision==='no'||b.decision==='void') {
+        g.status=b.decision==='no'?'failed':'void'
+        syncGroupParticipantFromGoal(s,g,t)
+      } else check(false)
+      g.resolved=t
+      change('Апелляция рассмотрена',why)
+      event('appeal_resolved',g)
+      systemNotify(s,g.owner,'Апелляция рассмотрена',g,false,t,uid)
+      audit(s,uid,'Решение по апелляции',g.id,why)
       return
     }
+    case 'void':
+    case 'fraud':
+      check(false,'Проверить может только назначенный друг',403)
+      return
     default:
       check(false, 'Неизвестное действие')
   }
@@ -1874,7 +1889,7 @@ export function adminView(s: Store, u: Account): AdminData {
     const bucket = retentionCounts.get(d)!
     metrics['Возврат D' + d] = ratio(bucket.hit, bucket.total)
   }
-  metrics['Передано администратору'] = gs.filter((g) => g.fallback).length
+  metrics['Нужен другой проверяющий'] = gs.filter((g) => g.fallback && isOpen(g)).length
   metrics['Паузы'] = gs.filter((g) => g.pause).length
   metrics['Апелляции'] = gs.filter((g) => g.appeal).length
   metrics['Принято приглашений в пати'] = partyInvitesAccepted

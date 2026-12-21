@@ -1,3 +1,4 @@
+import {finishWithFriend} from './peer-fixture.ts'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -281,7 +282,7 @@ test('Streaks v2: пропущенный день, заморозка 1 раз �
     dec23 + 1000,
   ) as string
   const gSelf = s.goals.find((g) => g.id === goalRes)!
-  perform(s, alice, 'test', { action: 'selfVerify', id: gSelf.id, version: gSelf.version }, dec23 + 2000)
+  finishWithFriend(perform,s,alice,gSelf.id,dec23 + 2000)
 
   aliceView = view(s, alice, undefined, dec23 + 2000)
   assert.equal(aliceView.streaks?.overall.current, 3)

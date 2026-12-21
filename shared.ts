@@ -298,6 +298,8 @@ export interface Goal extends Terms {
   version: number
   changed: number
   invite?: string
+  invitedAt?: number
+  assignedAt?: number
   candidate?: string
   friend?: string
   fallback?: string
@@ -717,7 +719,8 @@ export function isOpen(g: Goal) {
   return ['active', 'paused', 'submitted', 'appeal'].includes(g.status)
 }
 export function inviteUntil(g: Goal) {
-  return Math.min(g.created + day, g.original)
+  const expiry = (g.invitedAt ?? g.created) + day
+  return g.status === 'submitted' || g.status === 'appeal' ? expiry : Math.min(expiry, g.due)
 }
 export function dateKey(time: number, zone: string) {
   const parts = cachedFormatter(dateFormatters, 'en', zone, {

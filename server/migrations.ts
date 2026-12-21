@@ -478,9 +478,28 @@ export function runMigrations(database: DatabaseSync) {
     }
   }
 
+  // Enable the new default once, including on volumes upgraded from the pilot.
+  // Later admin changes remain effective on restart.
+  if (!applied.has(7)) {
+    database.exec('BEGIN IMMEDIATE')
+    try {
+      const now = Date.now()
+      database.prepare("UPDATE feature_flags SET enabled=1, rollout_pct=100, config_json=?, updated_at=? WHERE key IN ('ff_pledge_p2p','ff_friends','ff_invitations_v2')")
+        .run(JSON.stringify({managed:true}), now)
+      database.prepare('INSERT INTO schema_migrations(version,name,applied_at) VALUES(7,?,?)')
+        .run('007_friend_first', now)
+      database.exec('COMMIT')
+    } catch (e) {
+      database.exec('ROLLBACK')
+      throw e
+    }
+  }
 }
 
 export function rollbackMigration(database: DatabaseSync, targetVersion: number) {
+  if (targetVersion === 6 && database.prepare('SELECT 1 FROM schema_migrations WHERE version=7').get()) {
+    database.exec("UPDATE feature_flags SET enabled=0,rollout_pct=0 WHERE key='ff_pledge_p2p'; DELETE FROM schema_migrations WHERE version=7;")
+  }
   if (targetVersion < 6 && hasColumn(database, 'goal_pledges', 'id')) {
     database.exec('BEGIN IMMEDIATE')
     try {

@@ -1,3 +1,4 @@
+import {finishWithFriend} from './peer-fixture.ts'
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
@@ -117,8 +118,8 @@ async function reqJson(baseUrl: string, path: string, body?: unknown, cookie = '
 
 test('Пилотные флаги, exp_social_onboarding 50/50, исключения персонала/тестов/overrides и метрики 24ч/пати/1-й цели', () => {
   const preset = applyPilotFlagPreset()
-  assert.equal(preset.enabled.length, 13)
-  assert.equal(preset.disabled.length, 5)
+  assert.equal(preset.enabled.length, 14)
+  assert.equal(preset.disabled.length, 4)
   assert.equal(preset.experiments[0].rolloutPct, 50)
 
   for (const k of PILOT_READY_FLAGS) {
@@ -194,13 +195,7 @@ test('Пилотные флаги, exp_social_onboarding 50/50, исключен
       u.created + 2 * hour,
     ) as string
     if (idx < 2) {
-      perform(
-        s,
-        u,
-        'test',
-        { action: 'selfVerify', id: gid, version: 1, text: 'Готово' },
-        u.created + 4 * hour,
-      )
+      finishWithFriend(perform,s,u,gid,u.created + 4 * hour)
     }
   }
   // User outside 24h window counts as activated overall, NOT activated24h
@@ -248,13 +243,7 @@ test('Пилотные флаги, exp_social_onboarding 50/50, исключен
       u.created + 3 * hour,
     ) as string
     if (idx < 4) {
-      perform(
-        s,
-        u,
-        'test',
-        { action: 'selfVerify', id: gid, version: 1, text: 'Готово' },
-        u.created + 5 * hour,
-      )
+      finishWithFriend(perform,s,u,gid,u.created + 5 * hour)
     }
   }
 

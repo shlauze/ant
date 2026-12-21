@@ -134,7 +134,10 @@ try {
     await page.locator('dialog[open] [name=accept]').check()
     await page.locator('dialog[open]').getByRole('button', { name: 'Начать' }).click()
     await page.locator('.user').getByText(name, { exact: true }).waitFor()
-    await page.getByTestId('push-onboarding').getByRole('button', { name: 'Не сейчас', exact: true }).click()
+    await page
+      .getByTestId('push-onboarding')
+      .getByRole('button', { name: 'Не сейчас', exact: true })
+      .click()
     await page.waitForFunction(() => !document.querySelector('dialog[open]'))
   }
 
@@ -327,23 +330,47 @@ try {
   await wrEmptyDlg.getByRole('button', { name: 'Закрыть' }).click()
   await pageC.waitForFunction(() => !document.querySelector('dialog[open]'))
 
-  // User A creates 2 solo free commitments and self-verifies both so Weekly Report shows populated metrics & rule-based advice
-  const createAndSelfVerify = async (title) => {
+  // A chooses B to verify both commitments for the weekly report.
+  const sendAction = async (p, data, expected = 200) => {
+    const res = await p.request.post(url + '/api/do', {
+      headers: { 'x-ant': '1', 'idempotency-key': crypto.randomUUID() },
+      data,
+    })
+    assert.equal(res.status(), expected, data.action)
+  }
+  const readState = async (p) => (await p.request.get(url + '/api/state')).json()
+  const reviewer = (await readState(pageB)).me.id
+  await sendAction(pageA, { action: 'friendRequest', user: reviewer })
+  await sendAction(pageB, {
+    action: 'friendRespond',
+    user: (await readState(pageA)).me.id,
+    decision: 'accept',
+  })
+  await pageA.reload()
+  const createAndVerify = async (title) => {
     await pageA.getByRole('button', { name: 'Новое обязательство' }).first().click()
+    await pageA.getByLabel('Кто проверит цель').selectOption(reviewer)
+    await pageA.getByRole('button', { name: /Формат отчёта/ }).click()
+    await pageA.getByRole('button', { name: 'Текст', exact: true }).click()
     await pageA.locator('#taskTitle').fill(title)
     await pageA.locator('#taskResult').fill('Подтвердить выполнение текстом')
     await pageA.getByRole('button', { name: 'Продолжить' }).last().click()
-    await pageA.locator('dialog[open] input[type=checkbox]').check()
+    await pageA.locator('.taskAccept input').check()
     await pageA.getByRole('button', { name: 'Начать обязательство' }).click()
     const dlg = pageA.locator('dialog[open]')
     await dlg.getByText('История и условия').waitFor()
-    await dlg.getByRole('button', { name: 'Подтвердить выполнение' }).click()
-    await dlg.getByRole('button', { name: 'Подтвердить', exact: true }).click()
-    await pageA.waitForFunction(() => !document.querySelector('dialog[open]'))
+    await dlg.getByRole('button', { name: 'Отправить отчёт' }).click()
+    await dlg.locator('textarea').first().fill('Задача выполнена')
+    await dlg.getByRole('button', { name: 'Отправить отчёт' }).click()
+    await dlg.getByText('На проверке', { exact: true }).waitFor()
+    const goal = (await readState(pageA)).mine.find((g) => g.title === title)
+    await sendAction(pageB, { action: 'review', id: goal.id, version: goal.version, decision: 'yes' })
+    await pageA.reload()
+    await pageA.locator('.hero').waitFor()
   }
   await navClick(pageA, 'Главная')
-  await createAndSelfVerify('Утренняя разминка 1')
-  await createAndSelfVerify('Чтение 20 минут 2')
+  await createAndVerify('Утренняя разминка 1')
+  await createAndVerify('Чтение 20 минут 2')
 
   await navClick(pageA, 'Статистика')
   const wrBtnA = pageA.getByRole('button', { name: 'Открыть итоги недели' })

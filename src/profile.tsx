@@ -44,12 +44,25 @@ const ANT_AVATARS = [
   { id: 15, label: 'Вершина · Серия' },
 ]
 
+function focusFriends(summary: HTMLElement | null) {
+  if (summary?.parentElement?.hasAttribute('open')) {
+    requestAnimationFrame(()=> {
+      if (summary.isConnected) {
+        summary.focus()
+        summary.scrollIntoView({block:'start'})
+      }
+    })
+  }
+}
+
 export function Profile({
+  showFriends,
   props,
   logout,
   theme,
   setTheme,
 }: {
+  showFriends: boolean
   props: Props
   logout: () => void
   theme: string
@@ -504,8 +517,8 @@ export function Profile({
         </details>
       )}
       {!u.demo && d.features?.ff_friends && d.friends && (
-        <details>
-          <summary>
+        <details open={showFriends}>
+          <summary autoFocus={showFriends} ref={focusFriends}>
             {tr('Друзья и доступ')} ({d.friends.accepted.length})
           </summary>
           <div className="stack">

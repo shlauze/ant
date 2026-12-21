@@ -46,8 +46,10 @@ export function PledgeComposerSection({
   d,
   value,
   onChange,
-  attempted,
+  attempted, reviewerId, onInvite,
 }: {
+  reviewerId?: string
+  onInvite: () => void
   d: Data
   value?: PledgeInput
   onChange: (v?: PledgeInput) => void
@@ -68,14 +70,14 @@ export function PledgeComposerSection({
           aria-label={tr('Цена слова')}
           type="checkbox"
           checked={!!value}
-          disabled={blocked && !value}
+          disabled={(blocked || !friends.length) && !value}
           onChange={(e) =>
             onChange(
               e.target.checked
                 ? {
                     amountKzt: 1000,
-                    reviewerId: friends[0]?.id,
-                    recipientUserId: friends[0]?.id,
+                    reviewerId: reviewerId || friends[0]?.id,
+                    recipientUserId: reviewerId || friends[0]?.id,
                     beneficiaryKind: 'friend',
                     accepted: false,
                   }
@@ -87,6 +89,10 @@ export function PledgeComposerSection({
       <p className="muted">
         {tr('Добровольное денежное обещание. ANT не принимает и не списывает деньги.')}
       </p>
+      {!friends.length && <>
+        <small>{tr('Добавьте друга в профиле, чтобы указать сумму. Можно начать бесплатно.')}</small>
+        {d.features?.ff_invitations_v2 && <button type="button" className="secondary" onClick={onInvite}>{tr('Добавить друга')}</button>}
+      </>}
       {blocked && <p className="notice">{tr('Сначала завершите предыдущий расчёт по цене слова')}</p>}
       {value && (
         <>
@@ -95,12 +101,12 @@ export function PledgeComposerSection({
             <select
               required
               value={value.reviewerId || ''}
-              onChange={(e) => onChange({ ...value, reviewerId: e.target.value })}
+              onChange={(e) => onChange({ ...value, reviewerId: e.target.value, ...(value.beneficiaryKind==='friend' && value.recipientUserId===value.reviewerId? {recipientUserId:e.target.value}:{}) })}
             >
               <option value="">{tr('Выберите друга для проверки')}</option>
               {friends.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.name}
+                  {f.name} · {f.id.slice(-6)}
                 </option>
               ))}
             </select>
@@ -188,7 +194,7 @@ export function PledgeComposerSection({
                 <option value="">{tr('Выберите получателя')}</option>
                 {people.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {p.name} · {p.id.slice(-6)}
                   </option>
                 ))}
               </select>
@@ -403,7 +409,18 @@ export function PledgeHomeBanner({ d, run, open }: { d: Data; run: Run; open: Op
   const pending = d.pledgeSummary?.pending ?? []
   const reviews = d.pledgeReviews ?? []
   const summary = d.pledgeSummary
-  if (!pending.length && !reviews.length && !summary?.activeKzt && !summary?.settledKzt) return null
+  if (!pending.length && !reviews.length && !summary?.activeKzt && !summary?.settledKzt) {
+    if (!d.me.demo && !d.features?.ff_pledge_p2p) return null
+    return (
+      <section className="panel pad pledgeHome pledgeIntro" data-testid="pledge-intro">
+        <div className="grow">
+          <h2><Wallet size={19} aria-hidden="true" /> {tr('Цена слова')}</h2>
+          <p>{tr('Результат проверит друг. Можно начать бесплатно или пообещать перевод в ₸ на случай срыва.')}</p>
+        </div>
+        <button type="button" className="secondary" onClick={() => open('new')}>{tr('Дать слово')}</button>
+      </section>
+    )
+  }
   return (
     <section className="panel stack pledgeHome" data-testid="pledge-home">
       <div className="sectionTitle">

@@ -45,7 +45,7 @@ export function effectiveVisibility(
 
 function isAssignedOpenReviewer(goal: Pick<Goal, 'friend' | 'status' | 'commitmentMode'>, viewerId: string | null) {
   return Boolean(
-    viewerId && goal.friend === viewerId && (['active', 'paused', 'submitted'].includes(goal.status) || (goal.status==='appeal'&&goal.commitmentMode==='financial')),
+    viewerId && goal.friend === viewerId && (['active', 'paused', 'submitted'].includes(goal.status) || (goal.status==='appeal')),
   )
 }
 
@@ -83,7 +83,7 @@ export function canViewProof(
   if (rel === 'self' || rel === 'moderator') return true
   if (rel === 'blocked') return false
   if (!ctx.viewerId || goal.friend !== ctx.viewerId) return false
-  if (goal.status === 'submitted' || (goal.status==='appeal'&&goal.commitmentMode==='financial')) return true
+  if (goal.status === 'submitted' || (goal.status==='appeal')) return true
   return ctx.isPartner && ['active', 'paused', 'submitted'].includes(goal.status)
 }
 

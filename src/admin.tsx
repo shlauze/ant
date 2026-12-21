@@ -30,8 +30,7 @@ export function Admin({ props, fail, rev }: { props: Props; fail: (e: unknown) =
       .filter(
         (g) =>
           filter === 'Контракты' ||
-          (filter === 'Апелляции' && g.commitmentMode!=='financial' && g.status === 'appeal') ||
-          (filter === 'Очередь' && ((g.status === 'submitted' && !g.friend) || (g.pledge?.status==='receipt_submitted' && g.pledge.beneficiaryKind==='charity'))),
+          (filter === 'Очередь' && g.pledge?.status==='receipt_submitted' && g.pledge.beneficiaryKind==='charity'),
       )
       .filter((g) => match(g.title + g.author.name + g.id))
       .sort((a, b) => since(a) - since(b))
@@ -74,7 +73,6 @@ export function Admin({ props, fail, rev }: { props: Props; fail: (e: unknown) =
       <div className="tabs">
         {[
           'Очередь',
-          'Апелляции',
           'Контракты',
           'Жалобы',
           'Участники',

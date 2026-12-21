@@ -85,11 +85,14 @@ function upload(owner: Account, content: string, type = 'application/pdf') {
   )
   return fid
 }
-test('migration is present and financial feature defaults OFF with ANT_FLAGS=all', () => {
+test('migration 007 enables pledges, disabling remains possible', () => {
   assert.equal(
     db.prepare('SELECT name FROM schema_migrations WHERE version=6').get()?.name,
     '006_pledge_p2p',
   )
+  assert.equal(db.prepare('SELECT name FROM schema_migrations WHERE version=7').get()?.name,'007_friend_first')
+  assert.equal(isFeatureEnabled('ff_pledge_p2p'),true)
+  setFeatureFlag('ff_pledge_p2p',false)
   assert.equal(isFeatureEnabled('ff_pledge_p2p'), false)
   const x = setup()
   assert.throws(() => x.activate(), /недоступна/)

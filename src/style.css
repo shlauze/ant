@@ -3147,6 +3147,12 @@ body:has(dialog[open]) {
 .pledgeDisclosure svg {flex:none}
 .pledgeBadge {color:var(--green);font-weight:650;font-size:12px;white-space:nowrap}
 .pledgeHome {margin-top:14px}
+.pledgeIntro {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.pledgeIntro .grow {flex:1 1 260px;min-width:0}
+.pledgeIntro h2 {display:flex;align-items:center;gap:8px;font-size:17px;margin:0}
+.pledgeIntro svg {color:var(--green)}
+.pledgeIntro p {margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--sub)}
+@media(max-width:520px){.pledgeIntro button{width:100%}}
 @media(max-width:360px){.pledgeBox{padding:11px}.pledgeActions>button{flex-basis:100%}}
 
 .pledgeTotals {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:8px}
