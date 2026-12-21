@@ -1,3 +1,4 @@
+import './plans.css'
 import { tr, systemText, localizedDemo, ensureLanguage } from './language'
 import { lazy, Suspense, useMemo, useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -50,6 +51,8 @@ const Report = lazy(() => import('./forms').then((m) => ({ default: m.Report }))
 const Detail = lazy(() => import('./forms').then((m) => ({ default: m.Detail })))
 const Installation = lazy(() => import('./forms').then((m) => ({ default: m.Installation })))
 const Invite = lazy(() => import('./forms').then((m) => ({ default: m.Invite })))
+const Plans = lazy(()=>import('./plans').then(m=>({default:m.Plans})))
+const Insights = lazy(()=>import('./plan-insights').then(m=>({default:m.Insights})))
 const Profile = lazy(() => import('./profile').then((m) => ({ default: m.Profile })))
 const Members = lazy(() => import('./profile').then((m) => ({ default: m.Members })))
 const Create = lazy(() => import('./create').then((m) => ({ default: m.Create })))
@@ -82,6 +85,9 @@ const pages = [
   ['stats', 'Статистика', ChartNoAxesColumn],
 ] as const
 const titles: Record<string, string> = {
+  plans:'Тарифы ANT',
+  insights:'ИИ-партнёр и аналитика',
+  teamInsights:'Командная аналитика',
   profile: 'Профиль',
   install: 'На главный экран',
   login: 'Вход в ANT',
@@ -268,6 +274,10 @@ function App() {
       url.searchParams.delete('new')
       history.replaceState(history.state, '', url)
       open('new')
+    } else if (url.searchParams.get('target') === 'plans') {
+      url.searchParams.delete('target')
+      history.replaceState(history.state,'',url)
+      open('plans')
     } else if (url.searchParams.get('target') === 'party') {
       url.searchParams.delete('target')
       history.replaceState(history.state, '', url)
@@ -526,7 +536,8 @@ function App() {
         localStorage.removeItem('draft-' + previous)
       }
       open('new')
-    } else if (resume === 'party') go('party')
+    } else if (resume === 'plans') open('plans')
+    else if (resume === 'party') go('party')
     else link(state)
     after.current = ''
     if (registered && !state.me.demo) {
@@ -717,6 +728,8 @@ function App() {
               )
             }
           >
+            {name==='plans' && <Plans props={props} initial={id} register={()=>{after.current='plans';open('register')}}/>}
+            {(name==='insights'||name==='teamInsights') && <Insights props={props} team={name==='teamInsights'} />}
             {name === 'profile' && (
               <Profile
                 showFriends={id==='friends'}
@@ -847,7 +860,7 @@ function App() {
             )}
             {name === 'members' && d.team && <Members props={props} />}
             {name === 'groupNew' && d.team && <GroupCommitmentCreate props={props} close={close} />}
-            {name === 'challengeNew' && <ChallengeCreate props={props} close={close} />}
+            {name === 'challengeNew' && <ChallengeCreate props={props} close={close} team={id==='party'} />}
             {name === 'partner' && <PartnerCard props={props} />}
             {name === 'weeklyReport' && <WeeklyReportModal props={props} />}
             {name === 'partyCreate' && (

@@ -1,3 +1,4 @@
+import { accessFor } from './membership.ts'
 import { z } from 'zod'
 import {
   categories,
@@ -104,14 +105,14 @@ const challengeCreateSchema = z
     durationDays: z
       .number()
       .int()
-      .refine((n) => (CHALLENGE_DURATIONS as readonly number[]).includes(n))
+      .min(2).max(90)
       .optional(),
     targetValue: z.number().positive().max(100000).optional(),
     unit: z.string().trim().min(1).max(20).optional(),
     maxFreezes: z.number().int().min(0).max(3).optional(),
     zone: zoneSchema.optional(),
   })
-  .strict()
+  .strict().refine(x=>x.durationDays===undefined || (CHALLENGE_DURATIONS as readonly number[]).includes(x.durationDays)||x.kind==='party_team')
 
 const challengeCheckinSchema = z
   .object({
@@ -206,6 +207,9 @@ export function createChallenge(
   const description = parsed.description ?? tpl?.description ?? ''
   const category = parsed.category ?? tpl?.category ?? 'Личное'
   const durationDays = (parsed.durationDays ?? tpl?.durationDays ?? 7) as ChallengeDuration
+  if (!(CHALLENGE_DURATIONS as readonly number[]).includes(durationDays)){
+    fail(kind==='party_team' && party?.owner===u.id && accessFor(s,u,t).plan==='party','Нужны права владельца и ANT Party',403)
+  }
   const targetValue = parsed.targetValue ?? tpl?.targetValue ?? null
   const unit = parsed.unit ?? tpl?.unit ?? null
   const maxFreezes = parsed.maxFreezes ?? tpl?.maxFreezes ?? 1

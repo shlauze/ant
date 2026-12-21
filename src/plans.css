@@ -1,0 +1,194 @@
+.membershipLink {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 4px;
+  font-size: 14px;
+  min-height: 48px;
+  text-align: left;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.membershipLink b,
+.membershipLink:hover,
+.planName,
+.rateLine strong {
+  color: var(--green);
+}
+.membershipLink svg,
+.tierCard li svg,
+.planFuture svg {
+  flex: none;
+}
+.plans,
+.planAdmin,
+.plans > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plans small,
+.planAdmin small,
+.planCurrent {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.plans p {
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0;
+}
+.plans button,
+.planAdmin button {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+}
+.tierTabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: 15px;
+  background: var(--soft);
+  gap: 4px;
+}
+.tierTabs button {
+  padding: 5px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 650;
+  border-radius: 12px;
+  color: var(--sub);
+}
+.tierTabs button[aria-pressed='true'],
+.planTopics button[aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--bg);
+}
+.tierCard,
+.planStats > div,
+.planConfirm {
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--soft);
+  min-width: 0;
+}
+.tierPrice {
+  font-size: clamp(28px, 7vw, 38px);
+  letter-spacing: -0.045em;
+  font-weight: 760;
+  line-height: 1.2;
+  margin-top: 12px;
+}
+.tierPrice small {
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.tierCard ul {
+  border-top: 1px solid var(--line2);
+  margin: 15px 0 0;
+  padding: 14px 0 0;
+  list-style: none;
+}
+.tierCard li,
+.planFuture,
+.planName,
+.planAsk,
+.planTopics {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.tierCard li {
+  font-size: 14px;
+  line-height: 1.45;
+  margin-bottom: 9px;
+  align-items: flex-start;
+}
+.tierCard li svg {
+  margin-top: 2px;
+  color: var(--green);
+}
+.planName {
+  font-size: 17px;
+  font-weight: 700;
+}
+.planCurrent,
+.planStats > div,
+.rateLine,
+.planFuture span {
+  display: grid;
+  gap: 5px;
+}
+.planCurrent strong,
+.planCurrent b {
+  color: var(--fg);
+}
+.planFuture {
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  color: var(--sub);
+}
+.planStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 8px;
+}
+.planStats > div {
+  padding: 13px;
+  align-content: space-between;
+}
+.planStats b {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.planTopics {
+  flex-wrap: wrap;
+}
+.planTopics button {
+  padding: 8px 10px;
+  font-size: 13px;
+  flex: 1 1 auto;
+}
+.planAsk input {
+  min-width: 0;
+}
+.planAsk button {
+  flex: none;
+  min-width: 44px;
+  padding: 8px;
+}
+.rateLine > div:first-child {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.rateLine .bar {
+  margin: 3px 0;
+  height: 6px;
+}
+.rateLine .bar i {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.planAdmin input {
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 360px) {
+  .tierCard,
+  .planConfirm {
+    padding: 12px;
+  }
+  .planName {
+    font-size: 15px;
+  }
+}

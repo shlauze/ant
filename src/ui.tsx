@@ -298,7 +298,7 @@ export function Empty({
 export function Mode({ g }: { g: VisibleGoal }) {
   return (
     <span className="pill">
-      {g.mode === 'social' ? (
+      {g.autoWords ? tr('Автопроверка') : g.mode === 'social' ? (
         <>
           <Users />
           {tr('С другом')}
@@ -696,7 +696,7 @@ export const Deadline = memo(function Deadline({
         <div className="verifier">
           <span>
             {g.reviewer ? <Avatar a={g.reviewer} size={28} /> : <CheckCheck size={18} />}
-            {g.reviewer ? tr('Проверяет')+' '+g.reviewer.name : g.verificationMethod==='self'?tr('Самостоятельно'):tr('Проверка другом')}
+            {g.autoWords ? tr('Минимум слов')+' · '+g.autoWords : g.reviewer ? tr('Проверяет')+' '+g.reviewer.name : g.verificationMethod==='self'?tr('Самостоятельно'):tr('Проверка другом')}
           </span>
           <small>· {dueTimeLabel}</small>
         </div>
@@ -958,6 +958,9 @@ export function Home(props: Props) {
         </div>
       </section>
       <PledgeHomeBanner d={d} run={props.run} open={open}/>
+      <button type="button" className="membershipLink" onClick={()=>open(d.insights?'insights':'plans')}>
+        <span><b>ANT {d.access?.plan==='party'?'Party':'Pro'}</b> · {d.insights?tr('ИИ-партнёр и аналитика'):tr('Тарифы и возможности')}</span><ChevronRight size={17} aria-hidden="true"/>
+      </button>
       <Summary {...props} />
       <DailyColony d={d} now={now} streak={homeStreak} />
       {!d.me.demo && !d.mine.length && d.features?.exp_social_onboarding && (
@@ -1129,6 +1132,7 @@ export function Party(props: Props) {
       <div className="columns">
         <section>
           <PartyCard {...props} full />
+          <button type="button" className="secondary wide top" onClick={()=>open(d.access?.plan==='party'?'teamInsights':'plans','party')}>ANT Party · {tr('Командная аналитика')}</button>
           {d.team?.owner === d.me.id && (
             <button className="primary wide top" onClick={() => open('inviteTeam')}>
               <UserRoundPlus />
@@ -1208,6 +1212,7 @@ export function Statistics(props: Props) {
       cancelled = 0,
       peerVerified = 0,
       selfVerified = 0,
+      autoVerified = 0,
       modVerified = 0
     for (const g of d.mine) {
       if (g.status === 'confirmed') {
@@ -1219,6 +1224,7 @@ export function Statistics(props: Props) {
         }
         if (g.verified === 'peer' || g.verified === 'partner') peerVerified++
         else if (g.verified === 'self') selfVerified++
+        else if(g.verified==='auto') autoVerified++
         else modVerified++
       } else if (g.status === 'failed') {
         missedDays.add(dateKey(g.due, d.me.reporting))
@@ -1271,7 +1277,7 @@ export function Statistics(props: Props) {
       days: dayTs,
       counts: list,
       maxCount: Math.max(...list, 1),
-      extra: { submitted, cancelled, peerVerified, selfVerified, modVerified },
+      extra: { submitted, cancelled, peerVerified, selfVerified, autoVerified, modVerified },
       openGoals: openList,
       completedGoals: doneList,
       activeBreakdown: breakdown,
@@ -1377,6 +1383,7 @@ export function Statistics(props: Props) {
         {tr('Статистика')}
         <span>.</span>
       </h1>
+      <button type="button" className="membershipLink" onClick={()=>props.open(d.insights?'insights':'plans')}><span>ANT Pro · {tr('Расширенная аналитика')}</span><ChevronRight size={17} aria-hidden="true"/></button>
       <Summary
         {...props}
         computed={st}
@@ -1442,6 +1449,7 @@ export function Statistics(props: Props) {
               </h2>
               {Object.entries({
                 'Проверил друг': extra.peerVerified,
+                ...(extra.autoVerified?{Автопроверка: extra.autoVerified}:{}),
                 ...(d.features?.ff_self_verify ? { Самопроверка: extra.selfVerified } : {}),
                 Администратор: extra.modVerified,
               }).map(([k, v]) => (
@@ -1533,6 +1541,7 @@ export function Statistics(props: Props) {
                 Паузы: st.pauses,
                 Отмены: extra.cancelled,
                 'Проверил друг': extra.peerVerified,
+                ...(extra.autoVerified?{Автопроверка: extra.autoVerified}:{}),
                 ...(d.features?.ff_self_verify ? { Самопроверка: extra.selfVerified } : {}),
               }).map(([k, v]) => (
                 <div key={k} className="row">

@@ -51,7 +51,7 @@ import { api, localZone } from './api'
 import { fmt, type Props } from './ui'
 import { PledgeComposerSection, PledgeReviewSummary, validPledge } from './pledge'
 import type { PledgeInput } from '../shared'
-type Draft = Terms & { pledge?: PledgeInput; reviewerId?: string }
+type Draft = Terms & { pledge?: PledgeInput; reviewerId?: string; autoWords?:number }
 import { scheduleLabel, dayName, LanguagePicker } from './language'
 
 type Template = Pick<Terms, 'title' | 'result' | 'category' | 'proof'> & { label: string }
@@ -516,6 +516,7 @@ type ComposerProps = {
 }
 export function Create({ props, base, close, sign, busy, error, clearError }: ComposerProps) {
   const { d, run, now, open } = props
+  const pro=!!d.insights
   const zone = localZone,
     key = 'draft-' + d.me.id
   const blank = (): Draft => {
@@ -557,7 +558,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
             stored.repeat.days.every((n) => Number.isInteger(n) && n >= 1 && n <= 7) &&
             /^([01]\d|2[0-3]):[0-5]\d$/.test(stored.repeat.time)))
       ) {
-        return { ...stored, mode:'social', zone, shared: !!d.team && !d.me.demo && stored.shared, pledge: !stored.repeat && !d.me.demo && d.features?.ff_pledge_p2p ? stored.pledge : undefined }
+        return { ...stored, autoWords:pro && stored.proof==='text' && !stored.repeat && !stored.pledge ? stored.autoWords:undefined, mode:'social', zone, shared: !!d.team && !d.me.demo && stored.shared, pledge: !stored.repeat && !d.me.demo && d.features?.ff_pledge_p2p ? stored.pledge : undefined }
       }
     } catch {}
     return blank()
@@ -617,7 +618,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       if (
         !dirty &&
         !x.repeat &&
-        !x.reviewerId &&
+        !x.autoWords && !x.reviewerId &&
         !x.pledge &&
         !x.shared &&
         x.mode === 'social' &&
@@ -643,7 +644,11 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
     clearError()
     accept(false)
     setScheduleShifted(false)
-    set((current) => ({ ...current, ...change }))
+    set((current) => {
+      const next={...current,...change}
+      if(next.repeat || next.pledge || next.proof!=='text' || next.shared) delete next.autoWords
+      return next
+    })
   }
   function choose(change: Partial<Terms>) {
     patch(change)
@@ -689,6 +694,11 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
     e.preventDefault()
     if (busy) return
     validate(true)
+    if (x.autoWords!==undefined && (!pro||!Number.isInteger(x.autoWords)||x.autoWords<10||x.autoWords>500)){
+      changeStep(false)
+      content.current?.scrollTo(0,0)
+      return
+    }
     if (badTitle || badResult || badTime || !validPledge(x.pledge,d)) {
       if (review) {
         if (x.repeat && first > 0 && x.due !== first) {
@@ -722,12 +732,13 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       return
     }
     if (!agreed) return
-    const { pledge, reviewerId: _reviewerId, ...baseTerms } = x
+    const { pledge, reviewerId: _reviewerId, autoWords,...baseTerms } = x
     void run(
       {
         action: 'activate',
         ...(pledge ? { pledge: { ...pledge, accepted: agreed } } : {}),
-        ...(!pledge && selected?{reviewerId:selected.id}:{}),
+        ...(autoWords?{autoWords}:{}),
+        ...(!autoWords && !pledge && selected?{reviewerId:selected.id}:{}),
         terms: { ...baseTerms,mode:'social', title: x.title.trim(), result: x.result.trim() },
         accept: agreed,
       },
@@ -785,14 +796,26 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                 </button>
               </div>
               <div className="peerSetup stack" data-testid="peer-setup">
-                {!x.pledge && <label>
+                {x.autoWords===undefined && !x.pledge && <label>
                   <b><UserRound size={17} aria-hidden="true"/> {tr('Проверка другом')}</b>
                   {friends.length>0 ? <select aria-label={tr('Кто проверит цель')} value={selected?.id||''} onChange={e=>patch({reviewerId:e.target.value})}>
                     <option value="">{tr('Пригласить по ссылке после старта')}</option>
                     {friends.map(f=><option key={f.id} value={f.id}>{f.name} · {f.id.slice(-6)}</option>)}
                   </select> : <small>{tr('После старта отправьте другу ссылку на проверку.')}</small>}
                 </label>}
-                {!x.repeat && (d.me.demo ?
+                {!x.repeat && !x.pledge && (pro||x.autoWords!==undefined) && <>
+                  <label className="check autoSwitch">
+                    <input type="checkbox" checked={x.autoWords!==undefined} onChange={e=>patch(e.target.checked?{autoWords:100,proof:'text',shared:false,visibility:'private',reviewerId:undefined}:{autoWords:undefined})}/>
+                    {tr('Автопроверка объёма текста')} · Pro
+                  </label>
+                  {x.autoWords!==undefined && <>
+                    <label>{tr('Минимум слов')}<input type="number" min={10} max={500} step={1} required value={x.autoWords||''} onChange={e=>patch({autoWords:Number(e.target.value)})}/></label>
+                    <small>{tr('От 10 до 500 слов. ANT считает слова, но не оценивает содержание. Только без ставки.')}</small>
+                    {!pro && <p role="alert">{tr('Нужен ANT Pro или Party')}</p>}
+                    {attempted && (!Number.isInteger(x.autoWords)||x.autoWords<10||x.autoWords>500) && <p role="alert">{tr('Введите целое число от 10 до 500')}</p>}
+                  </>}
+                </>}
+                {x.autoWords===undefined && !x.repeat && (d.me.demo ?
                   <p className="peerPreview"><b>{tr('Цена слова')}</b> · 1 000 / 3 000 / 5 000 ₸<br/>{tr('Войдите и добавьте друга, чтобы указать сумму. Можно начать бесплатно.')}</p>
                   : d.features?.ff_pledge_p2p && <PledgeComposerSection d={d} onInvite={()=>open('profile','friends')} value={x.pledge} reviewerId={selected?.id} attempted={attempted} onChange={pledge=>{
                       patch({pledge,reviewerId:pledge?.reviewerId || x.pledge?.reviewerId || x.reviewerId})
@@ -938,7 +961,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                     )}
                   </>
                 )}
-                {d.team && !d.me.demo && (
+                {x.autoWords===undefined && d.team && !d.me.demo && (
                   <label className="check taskShare">
                     <input
                       type="checkbox"
@@ -948,7 +971,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                     {tr('Показывать название и статус в пати')}
                   </label>
                 )}
-                {d.features?.ff_privacy_v2 && !d.me.demo && (
+                {x.autoWords===undefined && d.features?.ff_privacy_v2 && !d.me.demo && (
                   <>
                     <div className="taskLine">
                       <span>{tr('Видимость')}</span>
@@ -1027,7 +1050,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                 <div>
                   <UserRound />
                   {tr('Проверит')}
-                  <b>{selected?.name || tr('Друг по ссылке')}</b>
+                  <b>{x.autoWords?tr('Автопроверка')+' · '+x.autoWords+' '+tr('слов'):selected?.name || tr('Друг по ссылке')}</b>
                 </div>
                 {d.team && !d.me.demo && (
                   <div>
@@ -1063,7 +1086,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   )}
                 </p>
                 <p>
-                  {x.pledge ? tr('Если друг не проверит отчёт за сутки, перевод не потребуется.') : selected ? tr('Друг получит уведомление после старта.') : tr('После старта отправьте другу ссылку на проверку.')}
+                  {x.autoWords ? tr('От 10 до 500 слов. ANT считает слова, но не оценивает содержание. Только без ставки.') : x.pledge ? tr('Если друг не проверит отчёт за сутки, перевод не потребуется.') : selected ? tr('Друг получит уведомление после старта.') : tr('После старта отправьте другу ссылку на проверку.')}
                 </p>
               </div>
               {d.me.demo ? (

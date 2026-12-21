@@ -1,3 +1,4 @@
+import {wordCount} from '../shared'
 import { PledgeDetailCard } from './pledge'
 import { tr, systemText, useLanguage } from './language'
 import { scheduleLabel } from './language'
@@ -429,6 +430,7 @@ export function Report({
   fail: (e: unknown) => void
   open: Open
 }) {
+  const auto=!appeal && !!g.autoWords
   const [files, setFiles] = useState<FileInfo[]>([]),
     [busy, setBusy] = useState(false),
     [text, setText] = useState(''),
@@ -466,7 +468,7 @@ export function Report({
       return fail(tr('Прикрепите') + ' ' + tr(proofs[g.proof]).toLowerCase())
     const result = await run(
       { action: appeal ? 'appeal' : 'submit', id: g.id, version: g.version, report },
-      appeal ? tr('Апелляция подана') : tr('Отчёт отправлен'),
+      appeal ? tr('Апелляция подана') : auto?tr('Объём текста подтверждён'):tr('Отчёт отправлен'),
       true,
     )
     if (result) open('detail', g.id)
@@ -493,6 +495,7 @@ export function Report({
           placeholder={appeal ? tr('Что произошло?') : tr('Опишите результат')}
         />
       </label>
+      {auto ? <p role="status">{tr('Слов в отчёте')} · {wordCount(text)} / {g.autoWords}</p>:<>
       <label>
         {tr('Ссылки')}
         <textarea
@@ -531,7 +534,8 @@ export function Report({
           </button>
         </div>
       ))}
-      <button className="primary wide" disabled={busy}>
+      </>}
+      <button className="primary wide" disabled={busy||auto&&wordCount(text)<g.autoWords!}>
         {appeal ? tr('Подать апелляцию') : tr('Отправить отчёт')}
         <ArrowUpRight />
       </button>
@@ -722,7 +726,7 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
         </small>
       )}
       <p>
-        {g.verified && g.status === 'confirmed'
+        {g.autoWords ? tr('Автопроверка')+' · '+g.autoWords+' '+tr('слов') : g.verified && g.status === 'confirmed'
           ? g.verified === 'self'
             ? tr('Подтверждено самостоятельно')
             : tr('Подтвердил') + ' ' + (g.reviewer?.name || tr('администратор'))
@@ -735,7 +739,7 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
           {g.outcome === 'missed' && g.reason === 'Пропущен срок' ? tr(g.reason) : g.reason}
         </p>
       )}
-      {own && !financial && !g.friend && active && !g.applicant && !d.me.demo && (
+      {own && (!g.autoWords||g.status==='appeal') && !financial && !g.friend && active && !g.applicant && !d.me.demo && (
         <div className="stack">
           {!!d.friends?.accepted.length && <>
           <label>{tr('Кто проверит цель')}
@@ -815,7 +819,7 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
       )}
       {own &&
         d.features?.ff_self_verify &&
-        g.mode === 'free' &&
+        !g.autoWords && g.mode === 'free' &&
         (g.commitmentMode ?? 'free') === 'free' &&
         !g.friend &&
         !g.invite &&
@@ -922,7 +926,7 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
       <details>
         <summary>{tr('История и условия')}</summary>
         <p>
-          {financial?tr('Если друг не проверит отчёт за сутки, перевод не потребуется.'):tr(
+          {g.autoWords?tr('От 10 до 500 слов. ANT считает слова, но не оценивает содержание. Только без ставки.'):financial?tr('Если друг не проверит отчёт за сутки, перевод не потребуется.'):tr(
             'На апелляцию есть 48 часов. Если друг не ответит за сутки, можно назначить другого. Отчёт сохранится.',
           )}
         </p>

@@ -41,7 +41,7 @@ export interface Member extends Person {
 }
 export type Mode = 'free' | 'social'
 export type CommitmentScope = 'solo' | 'party'
-export type VerificationMethod = 'self' | 'friend' | 'admin' | 'ai' | 'integration'
+export type VerificationMethod = 'self' | 'friend' | 'admin' | 'ai' | 'integration' | 'auto'
 export type CommitmentMode = 'free' | 'financial'
 export type GroupSuccessPolicy = 'flexible' | 'all_or_nothing'
 export type GroupSuccessMode = 'all_or_nothing' | 'min_n' | 'individual'
@@ -309,7 +309,8 @@ export interface Goal extends Terms {
   outcome?: 'missed' | 'rejected' | 'fraud'
   failedAt?: number
   leftAt?: number
-  verified?: 'self' | 'peer' | 'partner' | 'moderator'
+  autoWords?: number
+  verified?: 'self' | 'peer' | 'partner' | 'moderator' | 'auto'
   verifiedComment?: string
   scope?: CommitmentScope
   verificationMethod?: VerificationMethod
@@ -430,7 +431,7 @@ export type Alert = {
   priority?: NotificationPriority
 }
 export const CHALLENGE_DURATIONS = [7, 14, 21, 30] as const
-export type ChallengeDuration = (typeof CHALLENGE_DURATIONS)[number]
+export type ChallengeDuration = number
 export type ChallengeKind = 'daily_checkin' | 'cumulative' | 'party_team'
 export type ChallengeStatus = 'active' | 'completed' | 'expired'
 export interface ChallengeTemplate {
@@ -669,7 +670,52 @@ export interface AdminExperimentExclusion {
 }
 export type Controls = { activation: boolean; invites: boolean; reminders: boolean }
 export type Journal = { at: number; action: string; actor: string; target: string; reason?: string }
+export const PLAN_PRICES = { free: 0, pro: 990, party: 2490 } as const
+export type Plan = keyof typeof PLAN_PRICES
+export type Upgrade = Exclude<Plan,'free'>
+export const TRIAL_DAYS = 7
+export interface PlanRequest {
+  id: string
+  plan: Upgrade
+  price: number
+  at: number
+}
+export interface PlanAccess {
+  plan: Plan
+  kind: 'free'|'trial'|'paid'
+  until?: number
+  canTrial: boolean
+  request?: PlanRequest
+  canOrder: boolean
+  declined?: Upgrade
+}
+export type Performance = {done:number, failed:number}
+export type PlanInsights = {
+  recent:Performance
+  previous:Performance
+  categories: Array<Performance & {label:string}>
+  personal:Performance
+  pledged:Performance
+  leadMinutes: number | null
+  next?:{id:string,similar:Performance}
+  team?: Performance & { members:number,active:number,contributors:number,groupDone:number,groupTotal:number, challenges:number }
+}
+export interface PlanAdmin {
+  users: number
+  trials: number
+  trialUsers: number
+  orders: number
+  pro:number
+  party:number
+  mrr:number
+  requests: (PlanRequest & { name:string, login:string, user:string })[]
+}
+export function wordCount(text:string) {
+  return text.normalize('NFC').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[-’'][\p{L}\p{N}]+)*/gu)?.length ?? 0
+}
 export type Data = {
+  access?: PlanAccess
+  insights?: PlanInsights
   me: Member
   mine: VisibleGoal[]
   reviews: VisibleGoal[]
@@ -706,6 +752,7 @@ export type Data = {
   installUrl?: string
 }
 export type AdminData = {
+  billing?: PlanAdmin
   people: (Person & { blocked?: boolean; login: string })[]
   all: VisibleGoal[]
   logs: Journal[]

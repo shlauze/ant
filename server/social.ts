@@ -522,7 +522,7 @@ export function createInvitation(
     fail(p && p.owner === actorId, 'Только владелец пати может создать приглашение', 403)
     targetId = p.id
   } else if (parsed.kind === 'verify') {
-    const g = s.goals.find((x) => x.id === targetId && x.owner === actorId && isOpen(x))
+    const g = s.goals.find((x) => x.id === targetId && x.owner === actorId && !x.autoWords && isOpen(x))
     fail(g, 'Обязательство не найдено', 404)
     targetId = g.id
   } else if (parsed.kind === 'partner') {

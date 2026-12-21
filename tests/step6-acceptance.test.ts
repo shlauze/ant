@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHmac, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { createInterface } from 'node:readline'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -42,10 +43,17 @@ async function startServer() {
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
-  serverUrl = String((await once(server.stdout!, 'data'))[0])
-    .trim()
-    .split(' ')
-    .at(-1)!
+  // A single stdout chunk may also include the public phone URL. Consume only
+  // the local listening address, even if the first line is split across chunks.
+  const lines = createInterface({ input: server.stdout!, crlfDelay: Infinity })
+  try {
+    const [line] = await once(lines, 'line')
+    const match = /^ANT (http:\/\/127\.0\.0\.1:\d+)$/.exec(line)
+    assert.ok(match, 'Expected the local HTTP test server address')
+    serverUrl = match[1]
+  } finally {
+    lines.close()
+  }
 }
 
 after(async () => {

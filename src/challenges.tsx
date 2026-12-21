@@ -283,13 +283,14 @@ export function ChallengesSection({ props }: { props: Props }) {
   )
 }
 
-export function ChallengeCreate({ props, close }: { props: Props; close: () => void }) {
+export function ChallengeCreate({ props, close, team=false }: { props: Props; close: () => void; team?:boolean }) {
   const { d, run, go } = props
   const [templateKey, setTemplateKey] = useState<string>('')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState<string>(categories[0])
-  const [kind, setKind] = useState<ChallengeKind>('daily_checkin')
+  const [kind, setKind] = useState<ChallengeKind>(team?'party_team':'daily_checkin')
+  const custom=kind==='party_team'&&d.access?.plan==='party'&&d.team?.owner===d.me.id
   const [durationDays, setDurationDays] = useState<ChallengeDuration>(7)
   const [targetValue, setTargetValue] = useState(50)
   const [unit, setUnit] = useState('км')
@@ -383,7 +384,7 @@ export function ChallengeCreate({ props, close }: { props: Props; close: () => v
       <div className="choice">
         <label>
           {tr('Длительность')}
-          <select
+          {custom?<input type="number" min={2} max={90} step={1} required value={durationDays||''} onChange={e=>setDurationDays(Number(e.target.value))}/> : <select
             value={durationDays}
             onChange={(e) => setDurationDays(Number(e.target.value) as ChallengeDuration)}
           >
@@ -392,11 +393,11 @@ export function ChallengeCreate({ props, close }: { props: Props; close: () => v
                 {n} {tr('дней')}
               </option>
             ))}
-          </select>
+          </select>}
         </label>
         <label>
           {tr('Тип челленджа')}
-          <select value={kind} onChange={(e) => setKind(e.target.value as ChallengeKind)}>
+          <select value={kind} onChange={(e) => {setKind(e.target.value as ChallengeKind);if(!(CHALLENGE_DURATIONS as readonly number[]).includes(durationDays))setDurationDays(7)}}>
             <option value="daily_checkin">{tr('Ежедневный чек-ин')}</option>
             <option value="cumulative">{tr('Накопительная цель')}</option>
             {d.team && <option value="party_team">{tr('Командный в пати')}</option>}
