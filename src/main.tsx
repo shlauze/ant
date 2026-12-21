@@ -534,11 +534,11 @@ function App() {
     const resume = after.current
     setSetup('')
     go('home')
-    if (resume === 'new' && previous) {
+    if ((resume === 'new' || resume === 'editDraft') && previous) {
       const draft = localStorage.getItem('draft-' + previous)
       if (draft) {
         localStorage.setItem('draft-' + state.me.id, draft)
-        sessionStorage.setItem('resume', state.me.id)
+        if (resume === 'new') sessionStorage.setItem('resume', state.me.id)
         localStorage.removeItem('draft-' + previous)
       }
       open('new')
@@ -793,8 +793,8 @@ function App() {
                 busy={busy}
                 error={tr(error)}
                 clearError={() => err('')}
-                sign={() => {
-                  after.current = 'new'
+                sign={(fromPledge) => {
+                  after.current = fromPledge ? 'editDraft' : 'new'
                   open('register')
                 }}
               />

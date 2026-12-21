@@ -75,6 +75,7 @@ try {
   await snap('1440')
   await audit('Пустая форма')
   for (const [width, height] of [
+    [827, 750],
     [768, 1024],
     [320, 640],
     [390, 844],
@@ -82,7 +83,24 @@ try {
     await page.setViewportSize({ width, height })
     await snap(width === 390 ? 'mobile' : width)
     assert(await button('Продолжить').evaluate((n) => n.getBoundingClientRect().bottom <= innerHeight))
+    const clipped = await page.locator('.taskScroll').evaluate((scroll) => {
+      const bounds = scroll.getBoundingClientRect()
+      return [...scroll.querySelectorAll('#taskTitle, #taskResult, .taskDeadline, .peerSetup summary')]
+        .filter((field) => {
+          const rect = field.getBoundingClientRect()
+          return rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1
+        })
+        .map((field) => field.id || field.textContent)
+    })
+    assert.deepEqual(clipped, [], 'Initial fields obscured at width ' + width)
   }
+  const price = page.locator('.peerSetup summary').filter({ hasText: 'Цена слова' })
+  await price.focus()
+  await page.keyboard.press('Enter')
+  await page.locator('.pledgeHelp button').waitFor()
+  await snap('pledge-help')
+  await page.keyboard.press('Enter')
+  await page.locator('.pledgeHelp button').waitFor({ state: 'hidden' })
   await click('Продолжить')
   await page.locator('#titleError').waitFor()
   await page.waitForFunction(() => document.activeElement.id === 'taskTitle')

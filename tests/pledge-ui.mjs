@@ -36,12 +36,20 @@ try {
   page.setDefaultTimeout(10000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(url + '/?auth=register')
+  await page.goto(url + '/?new=1')
+  await page.locator('#taskTitle').fill('Draft survives registration')
+  await page.locator('#taskResult').fill('Keep the original proof')
+  await page.locator('.peerSetup summary').filter({ hasText: 'Цена слова' }).click()
+  await page.locator('.pledgeHelp button').click()
   await page.locator('[name=name]').fill('Synthetic QA')
   await page.locator('[name=login]').fill('qa_pledge_ui')
   await page.locator('[name=password]').fill('synthetic-password-123')
   await page.locator('[name=accept]').check()
   await page.locator('.authDialog .authSubmit').click()
+  await page.getByTestId('pledge-composer').waitFor()
+  assert.equal(await page.locator('#taskTitle').inputValue(), 'Draft survives registration')
+  assert.equal(await page.locator('#taskResult').inputValue(), 'Keep the original proof')
+  await page.keyboard.press('Escape')
   await page
     .getByTestId('push-onboarding')
     .getByRole('button', { name: 'Не сейчас', exact: true })
@@ -81,6 +89,10 @@ try {
   await page.getByRole('button', { name: 'Новое обязательство', exact: true }).last().click()
   const box = page.getByTestId('pledge-composer')
   await box.waitFor()
+  const privacy = page.locator('.taskSettings > details summary')
+  await privacy.click()
+  await page.getByLabel('Скрыть название от других').check()
+  await privacy.click()
   await box.getByRole('checkbox', { name: 'Цена слова' }).check()
   await page.locator('#taskTitle').fill('Synthetic goal')
   await page.locator('#taskResult').fill('A measurable result')
@@ -89,6 +101,7 @@ try {
   await box.getByLabel('Название благотворительной организации').selectOption('dara')
   await page.getByRole('button', { name: 'Продолжить', exact: true }).last().click()
   await box.getByText('Проверьте сумму и получателя цены слова').waitFor()
+  await page.waitForFunction(() => document.activeElement?.matches('.pledgeFields input[type=number]'))
   await box.getByLabel('Сумма в тенге').fill('1000')
   for (const [width, height] of [
     [1280, 800],
@@ -97,6 +110,15 @@ try {
     [320, 640],
   ]) {
     await page.setViewportSize({ width, height })
+    await page.waitForFunction(
+      () => {
+        const field = document.querySelector('.pledgeFields input[type=number]').getBoundingClientRect()
+        const area = document.querySelector('.taskScroll').getBoundingClientRect()
+        return field.top >= area.top - 1 && field.bottom <= area.bottom + 1
+      },
+      null,
+      { timeout: 3000 },
+    )
     assert.equal(
       await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       true,

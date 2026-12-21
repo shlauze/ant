@@ -56,7 +56,7 @@
 }
 .frequency {
   display: grid;
-  grid-template-columns: 1fr 1.22fr;
+  grid-template-columns: 1fr 1fr;
   background: var(--bg);
   border: 1px solid var(--divider);
   padding: 4px;
@@ -80,9 +80,6 @@
   background: var(--chip);
   color: var(--green);
   box-shadow: inset 0 0 0 1px var(--chip-border);
-}
-.frequency + div:not(.weekly) {
-  margin-top: -9px;
 }
 .weekly {
   display: grid;
@@ -164,37 +161,6 @@
   color: var(--fg);
   font-size: 14px;
 }
-.repeating {
-  gap: 13px;
-}
-.repeating .templateHead {
-  margin-bottom: 3px;
-}
-.repeating .taskTemplates button {
-  flex-direction: row;
-  gap: 5px;
-  padding: 7px 2px;
-  font-size: 13px;
-}
-.repeating .taskTemplates .taskArt {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-}
-.repeating .taskTemplates .taskArt svg {
-  width: 15px;
-  height: 15px;
-}
-.repeating .templateCheck {
-  display: none;
-}
-.repeating .weekly + div {
-  margin-top: -10px;
-}
-.repeating .taskSettings {
-  padding-top: 0;
-  border-top: 0;
-}
 @media (hover: hover) {
   .weekRow button:hover,
   .langPicker:hover {
@@ -253,43 +219,6 @@
     border-radius: 12px;
     min-height: 42px;
     font-size: 14px;
-  }
-  .repeating .taskTemplates button {
-    flex-direction: column;
-    gap: 2px;
-    padding: 4px 0;
-    font-size: 12px;
-  }
-  .repeating .taskTemplates .taskArt {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-  }
-  .repeating .taskField {
-    gap: 6px;
-  }
-  .repeating .taskField input,
-  .repeating .taskField textarea {
-    padding: 11px 13px;
-  }
-  .repeating .taskField textarea {
-    min-height: 65px;
-  }
-  .repeating .taskLine > span,
-  .repeating .taskLine > label {
-    font-size: 16px;
-  }
-  .repeating .taskSettings {
-    gap: 6px;
-  }
-  .repeating .taskHint {
-    font-size: 13px;
-  }
-  .repeating .taskLine .taskChip:not(.categoryChip) {
-    min-height: 37px;
-  }
-  .repeating {
-    gap: 12px;
   }
   .weekly {
     gap: 8px;
