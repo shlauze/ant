@@ -85,7 +85,7 @@ try {
     assert(await button('Продолжить').evaluate((n) => n.getBoundingClientRect().bottom <= innerHeight))
     const clipped = await page.locator('.taskScroll').evaluate((scroll) => {
       const bounds = scroll.getBoundingClientRect()
-      return [...scroll.querySelectorAll('#taskTitle, #taskResult, .dueChip, .peerSetup summary')]
+      return [...scroll.querySelectorAll('#taskTitle, #taskResult, .taskDeadline, .peerSetup summary')]
         .filter((field) => {
           const rect = field.getBoundingClientRect()
           return rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1

@@ -46,7 +46,9 @@ export function PledgeComposerSection({
   d,
   value,
   onChange,
-  attempted, reviewerId, onInvite,
+  attempted,
+  reviewerId,
+  onInvite,
 }: {
   reviewerId?: string
   onInvite: () => void
@@ -59,6 +61,13 @@ export function PledgeComposerSection({
   const friends = d.friends?.accepted || []
   const party = d.team?.members.filter((p) => p.id !== d.me.id) || []
   const people = value?.beneficiaryKind === 'friend' ? friends : party
+  const invalidAmount = Boolean(
+    attempted &&
+    value &&
+    (!Number.isInteger(value.amountKzt) ||
+      value.amountKzt < PLEDGE_MIN_KZT ||
+      value.amountKzt > PLEDGE_MAX_KZT),
+  )
   return (
     <section className="pledgeBox pledgeEditor" data-testid="pledge-composer">
       <label className="pledgeSwitch settingRow">
@@ -89,7 +98,9 @@ export function PledgeComposerSection({
         <div className="pledgeHelp">
           <small>{tr('Для ставки нужен друг, который проверит результат.')}</small>
           {d.features?.ff_invitations_v2 && (
-            <button type="button" onClick={onInvite}>{tr('Добавить друга')}</button>
+            <button type="button" onClick={onInvite}>
+              {tr('Добавить друга')}
+            </button>
           )}
         </div>
       )}
@@ -105,7 +116,15 @@ export function PledgeComposerSection({
               required
               aria-invalid={attempted && !friends.some((f) => f.id === value.reviewerId)}
               value={value.reviewerId || ''}
-              onChange={(e) => onChange({ ...value, reviewerId: e.target.value, ...(value.beneficiaryKind==='friend' && value.recipientUserId===value.reviewerId? {recipientUserId:e.target.value}:{}) })}
+              onChange={(e) =>
+                onChange({
+                  ...value,
+                  reviewerId: e.target.value,
+                  ...(value.beneficiaryKind === 'friend' && value.recipientUserId === value.reviewerId
+                    ? { recipientUserId: e.target.value }
+                    : {}),
+                })
+              }
             >
               <option value="">{tr('Выберите друга для проверки')}</option>
               {friends.map((f) => (
@@ -129,24 +148,27 @@ export function PledgeComposerSection({
               </button>
             ))}
           </div>
-          <label>
-            {tr('Сумма в тенге')}
-            <input
-              type="number"
-              min={PLEDGE_MIN_KZT}
-              max={PLEDGE_MAX_KZT}
-              step={1}
-              inputMode="numeric"
-              aria-invalid={attempted && (!Number.isInteger(value.amountKzt) || value.amountKzt < PLEDGE_MIN_KZT || value.amountKzt > PLEDGE_MAX_KZT)}
-              aria-describedby="pledgeRange"
-              value={value.amountKzt || ''}
-              onChange={(e) => onChange({ ...value, amountKzt: Number(e.target.value) })}
-              required
-            />
-          </label>
-          <small id="pledgeRange">
-            {formatKzt(PLEDGE_MIN_KZT)} — {formatKzt(PLEDGE_MAX_KZT)}
-          </small>
+          <div className="pledgeAmount">
+            <label>
+              {tr('Сумма в тенге')}
+              <input
+                type="number"
+                min={PLEDGE_MIN_KZT}
+                max={PLEDGE_MAX_KZT}
+                step={1}
+                inputMode="numeric"
+                aria-invalid={invalidAmount}
+                aria-describedby="pledgeRange"
+                value={value.amountKzt || ''}
+                onChange={(e) => onChange({ ...value, amountKzt: Number(e.target.value) })}
+                required
+              />
+            </label>
+            <small id="pledgeRange" className={invalidAmount ? 'taskError' : undefined}>
+              {invalidAmount && tr('Укажите целую сумму') + ' · '}
+              {formatKzt(PLEDGE_MIN_KZT)} — {formatKzt(PLEDGE_MAX_KZT)}
+            </small>
+          </div>
           <label>
             {tr('Получатель при невыполнении')}
             <select

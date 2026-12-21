@@ -671,6 +671,21 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
     },
     [],
   )
+  // Keep the active field above the fixed action when a keyboard or rotation
+  // reduces the scroll area. Normal typing should not move the page.
+  useEffect(() => {
+    const scroll = content.current!
+    const keepFieldVisible = () => {
+      const field = document.activeElement
+      if (!field || !scroll.contains(field) || !field.matches('input, textarea, select')) return
+      const rect = field.getBoundingClientRect()
+      const area = scroll.getBoundingClientRect()
+      if (rect.bottom > area.bottom || rect.top < area.top) field.scrollIntoView({ block: 'nearest' })
+    }
+    const observer = new ResizeObserver(keepFieldVisible)
+    observer.observe(scroll)
+    return () => observer.disconnect()
+  }, [])
   function patch(change: Partial<Draft>, replace = false) {
     clearError()
     accept(false)
@@ -743,13 +758,14 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
             ? result.current
             : (form.current?.querySelector<HTMLElement>(
                 badTime
-                  ? '.weekRow button, .dueChip'
+                  ? '.weekRow button, .taskDeadline'
                   : badCount
                     ? '#wordCount'
                     : '.pledgeBox [aria-invalid=true], .pledgeBox input:invalid, .pledgeBox select:invalid',
               ) ?? form.current?.querySelector<HTMLElement>('.pledgeBox [role=alert]'))
         input?.focus({ preventScroll: true })
-        const field = input?.closest('.taskField, .weekly, .deadlineRow, .countFields') || input
+        const field =
+          input?.closest('.taskField, .weekly, .deadlineRow, .countFields, .pledgeAmount') || input
         field?.scrollIntoView({ block: 'nearest' })
       })
       return
@@ -876,7 +892,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                     <button
                       type="button"
                       onClick={() => switchTemplate()}
-                      aria-label={undo ? tr('Отменить') : tr('Сбросить')}
+                      aria-label={undo ? tr('Отменить') : tr('Сбросить черновик')}
                       title={undo ? tr('Отменить') : tr('Сбросить черновик')}
                     >
                       {undo ? <Undo2 size={17} /> : <RotateCcw size={16} />}
@@ -944,7 +960,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                 {!x.repeat && (
                   <div className="deadlineRow">
                     <button
-                      className="settingRow dueChip"
+                      className="settingRow taskDeadline"
                       type="button"
                       aria-haspopup="dialog"
                       aria-label={tr('Срок выполнения') + ' ' + fmt(x.due, zone, now)}
@@ -1026,6 +1042,13 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                           reviewerId={selected?.id}
                           attempted={attempted}
                           onChange={(pledge) => {
+                            if (pledge && !x.pledge) {
+                              requestAnimationFrame(() => {
+                                form.current
+                                  ?.querySelector('.pledgeEditor')
+                                  ?.scrollIntoView({ block: 'start' })
+                              })
+                            }
                             patch({
                               pledge,
                               reviewerId: pledge?.reviewerId || x.pledge?.reviewerId || x.reviewerId,

@@ -283,6 +283,11 @@
   letter-spacing: -0.018em;
   list-style: none;
 }
+.settingRow:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -1px;
+  border-radius: 9px;
+}
 .settingRow::-webkit-details-marker {
   display: none;
 }
@@ -302,7 +307,7 @@
 .settingRow > span {
   min-width: 0;
 }
-.settingRow.dueChip strong,
+.settingRow.taskDeadline strong,
 .pledgeSwitch:has(:checked) strong {
   color: var(--green);
   font-weight: 620;
@@ -426,6 +431,9 @@
 .privacyFields .taskShare {
   min-height: 36px;
   align-items: center;
+}
+.pledgeAmount small {
+  padding-top: 6px;
 }
 .peerSetup .pledgeActions > button {
   min-width: 0;

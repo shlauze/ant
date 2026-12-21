@@ -110,6 +110,15 @@ try {
     [320, 640],
   ]) {
     await page.setViewportSize({ width, height })
+    await page.waitForFunction(
+      () => {
+        const field = document.querySelector('.pledgeFields input[type=number]').getBoundingClientRect()
+        const area = document.querySelector('.taskScroll').getBoundingClientRect()
+        return field.top >= area.top - 1 && field.bottom <= area.bottom + 1
+      },
+      null,
+      { timeout: 3000 },
+    )
     assert.equal(
       await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       true,

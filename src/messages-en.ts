@@ -221,6 +221,7 @@ export const en: Record<string, string> = {
   Результат: 'Expected result',
   'Сбросить черновик': 'Reset draft',
   'Для ставки нужен друг, который проверит результат.': 'Add a friend to review your result before setting a pledge.',
+  'Укажите целую сумму': 'Enter a whole amount',
   'Я обязуюсь': 'I commit to',
   'Я обязуюсь — цель': 'I commit to — goal',
   'Например, пробежать 5 км': 'For example, run 5 km',
