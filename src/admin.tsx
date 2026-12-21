@@ -1,3 +1,4 @@
+import {PlanPanel} from './plan-admin'
 import { formatKzt } from './pledge'
 import { tr, systemText } from './language'
 import { useMemo, useState, useEffect, useCallback } from 'react'
@@ -77,6 +78,7 @@ export function Admin({ props, fail, rev }: { props: Props; fail: (e: unknown) =
           'Жалобы',
           'Участники',
           'Метрики',
+          'Подписки',
           'A/B',
           'Настройки',
           'Журнал',
@@ -93,7 +95,7 @@ export function Admin({ props, fail, rev }: { props: Props; fail: (e: unknown) =
           </button>
         ))}
       </div>
-      {!['Настройки', 'Метрики', 'A/B'].includes(filter) && (
+      {!['Настройки', 'Метрики', 'Подписки', 'A/B'].includes(filter) && (
         <input
           type="search"
           placeholder={tr('Поиск')}
@@ -102,6 +104,7 @@ export function Admin({ props, fail, rev }: { props: Props; fail: (e: unknown) =
           onChange={(e) => query(e.target.value)}
         />
       )}
+      {filter==='Подписки' && data.billing && <PlanPanel summary={data.billing} run={run}/>}
       <div className="panel list">
         {['Контракты', 'Очередь', 'Апелляции'].includes(filter) &&
           (!list.length ? (

@@ -802,3 +802,4 @@
 .peerSetup select {min-width:0;width:100%;max-width:100%;min-height:44px}
 .peerSetup .peerPreview {padding:12px 14px;margin:0;border-radius:14px;background:var(--soft);font-size:14px;line-height:1.45}
 .peerSetup .pledgeActions > button {min-width:0;flex:1 1 78px;padding-inline:4px}
+.peerSetup > label.autoSwitch {display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px}

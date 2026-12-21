@@ -105,6 +105,8 @@ interface Job {
   priority?: NotificationPriority
 }
 export interface Store {
+  // Stored inside the existing encrypted, transactionally updated space.
+  memberships?: Record<string,import('./membership.ts').Membership>
   users: Account[]
   goals: Goal[]
   parties: Party[]

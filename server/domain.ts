@@ -1,3 +1,6 @@
+import {accessFor,billingOverview,membershipAction} from './membership.ts'
+import {insights} from './insights.ts'
+import {wordCount} from '../shared.ts'
 import { z } from 'zod'
 import {
   createPledge, getPledgeRowByGoal, projectPledgeForViewer, getPledgeSummary,
@@ -583,6 +586,7 @@ export function view(s: Store, u: Account, code?: string, now = Date.now()): Dat
     if (challenges) for (const ch of challenges) reactionTargets.push({ type: 'challenge', id: ch.id })
   }
   const data: Data = {
+    access: accessFor(s,u,now),
     me: { ...me, tg: tg ? 'connected' : undefined },
     team,
     alerts,
@@ -664,6 +668,7 @@ export function view(s: Store, u: Account, code?: string, now = Date.now()): Dat
       }
     }
   }
+  if(data.access && data.access.plan!=="free") data.insights=insights(data,now)
   return data
 }
 function submission(
@@ -776,6 +781,25 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
   const admin = () => check(u.admin, 'Нужны права администратора', 403)
   const reason = () => str(600, 3).parse(b.reason)
   switch (action) {
+    case 'startTrial':
+    case 'stopTrial':
+    case 'requestPlan':
+    case 'cancelPlanRequest':
+    case 'decidePlan': {
+      const message=membershipAction(s,u,space,b,t)
+      if(message) systemNotify(s,message.target,message.body,undefined,false,t,uid)
+      return
+    }
+    case 'partyRename': {
+      personal()
+      allowed()
+      check(space==='live' && party && party.owner===uid && party.id===b.id && accessFor(s,u,t).plan==='party','Нужны права владельца и ANT Party',403)
+      const name=str(48).parse(b.name)
+      db.prepare('UPDATE parties SET name=? WHERE id=? AND owner_id=? AND closed_at IS NULL').run(name,party.id,uid)
+      party.name=name
+      audit(s,uid,'Пати переименована',party.id)
+      return
+    }
     case 'pledgeSubmitReceipt':
       personal()
       submitPledgeReceipt(s,u,space,b,t,(target,body,goal)=>notify(s,target,body,goal,false,t))
@@ -821,6 +845,13 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       check(s.flags.activation, 'Новые обязательства временно приостановлены')
       const x = terms.parse(b.terms)
       x.mode = 'social'
+      const autoWords=b.autoWords===undefined?undefined:z.number().int().min(10).max(500).parse(b.autoWords)
+      if(autoWords){
+        check(space==='live' && accessFor(s,u,t).plan!=='free','Нужен ANT Pro или Party',403)
+        check(!b.assignPartner && b.reviewerId===undefined && b.pledge===undefined && !x.repeat && !x.shared && (!x.visibility||x.visibility==='private') && x.proof==='text','Автопроверка только для разовой личной цели без ставки')
+        x.mode='free'
+        x.visibility='private'
+      }
       const reviewerId = b.reviewerId === undefined ? undefined : token.parse(b.reviewerId)
       if (reviewerId) {
         check(!b.assignPartner && b.pledge===undefined)
@@ -878,8 +909,8 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
         policy: 'v1',
         scope: 'solo',
         commitmentMode: 'free',
-        verificationMethod: 'friend',
-        ...(reviewerId ? {friend:reviewerId} : partnerId ? {friend:partnerId} : {invite:id()}),
+        verificationMethod:autoWords?'auto':'friend',
+        ...(autoWords?{autoWords}:reviewerId ? {friend:reviewerId} : partnerId ? {friend:partnerId} : {invite:id()}),
         ...(resolvedVisibility ? { visibility: resolvedVisibility } : {}),
         ...(privacyOn && hideFailure !== undefined ? { hideFailure } : {}),
         ...(privacyOn && hideTitle !== undefined ? { hideTitle } : {}),
@@ -1410,6 +1441,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       s.jobs = s.jobs.filter((j) => j.uid !== uid)
       s.logs = s.logs.filter((l) => l.actor !== uid && l.target !== uid && !idSet.has(l.target))
       for (const stmt of deleteByUidStmts) stmt.run(uid)
+      if (s.memberships) delete s.memberships[uid]
       deleteUserFoundationData(uid)
       audit(s, 'system', 'Удаление аккаунта', 'deleted')
       return
@@ -1425,7 +1457,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
   const own = () => check(uid === g.owner, 'Доступ только автору', 403)
   const change = (what: string, why?: string) => record(g, uid, what, why, t)
   const confirm = (
-    by: 'peer' | 'partner',
+    by: 'peer' | 'partner' | 'auto',
     props?: Record<string, string | number | boolean | null | undefined>,
     comment?: string,
   ) => {
@@ -1434,7 +1466,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
     g.status = 'confirmed'
     g.acceptedAt = r.at
     g.verified = by
-    g.verificationMethod = 'friend'
+    g.verificationMethod = by==='auto'?'auto':'friend'
     if (comment) g.verifiedComment = comment
     delete g.reason
     delete g.outcome
@@ -1461,9 +1493,10 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       own()
       allowed()
       personal()
-      check(s.flags.invites && isOpen(g) && !g.friend && g.commitmentMode!=='financial')
+      check(s.flags.invites && isOpen(g) && !g.friend && (!g.autoWords||g.status==='appeal') && g.commitmentMode!=='financial')
       const target = b.reviewerId===undefined ? undefined : token.parse(b.reviewerId)
       if (target) checkFriend(s,uid,target)
+      delete g.autoWords
       g.mode='social'
       g.verificationMethod='friend'
       delete g.candidate
@@ -1588,7 +1621,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       own()
       check(isFeatureEnabled('ff_self_verify', uid), 'Самостоятельное подтверждение недоступно', 403)
       check(
-        g.mode === 'free' && (g.commitmentMode ?? 'free') === 'free',
+        !g.autoWords && g.mode === 'free' && (g.commitmentMode ?? 'free') === 'free',
         'Самостоятельное подтверждение доступно только для бесплатных личных обязательств',
       )
       check(!g.friend && !g.invite, 'Для обязательства с проверяющим нельзя использовать самопроверку')
@@ -1649,6 +1682,17 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
         'Срок подачи истёк или проверка завершена',
       )
       check(g.submissions.length < 30, 'Слишком много версий')
+      if (g.autoWords) {
+        // A rule accepted at creation remains valid even after the subscription expires.
+        const evidence=report.parse(b.report)
+        check(g.status==='active' && g.commitmentMode==='free' && g.proof==='text' && !g.friend && !g.invite && !evidence.files.length && !evidence.links.length,'Для автопроверки нужен только текст')
+        check(wordCount(evidence.text)>=g.autoWords,'Недостаточно слов для автопроверки')
+        g.submissions.push({text:evidence.text,files:[],links:[],at:t})
+        event('evidence_submitted',g,{...cohortProps(g),hasEvidence:true})
+        confirm('auto',{...cohortProps(g),verifiedBy:'auto',independentVerification:false})
+        change('Объём текста подтверждён')
+        return
+      }
       const r = submission(space, uid, b.report, t, g)
       if (!g.friend && g.commitmentMode!=='financial' && !g.invite && s.flags.invites) {
         g.invite=id()
@@ -1956,6 +2000,7 @@ export function adminView(s: Store, u: Account): AdminData {
     audit: [],
   }))
   return {
+    billing:billingOverview(s,t),
     people: people.map((a) => ({ id: a.id, name: a.name, login: a.login, blocked: a.blocked })),
     logs: s.logs.slice(0, 250),
     metrics,

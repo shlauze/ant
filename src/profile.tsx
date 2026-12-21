@@ -101,6 +101,9 @@ export function Profile({
           </small>
         </div>
       </div>
+      <button type="button" className="membershipLink" onClick={()=>open('plans')}>
+        <span><b>ANT {d.access?.plan==='pro'?'Pro':d.access?.plan==='party'?'Party':'Free'}</b> · {tr('Тарифы ANT')}</span><ChevronRight size={17} aria-hidden="true"/>
+      </button>
       {!!d.pledgeSummary?.pending.length && <section className="stack"><b>{tr('Ожидают расчёта')}</b>{d.pledgeSummary.pending.map(p=><button className="row lined" key={p.goalId} onClick={()=>open('detail',p.goalId)}>{p.amountKzt} ₸ → {p.recipientName}</button>)}</section>}
       <LanguagePicker />
       <details>

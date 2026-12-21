@@ -68,7 +68,7 @@ const COPY: Record<Lang, Record<string, string>> = {
     faq_title: 'Коротко и честно о пилоте.',
     faq_1_q: 'Есть ли оплаты, залоги или штрафы?',
     faq_1_a:
-      'Начать можно бесплатно. Для разовой цели можно указать сумму в ₸. При срыве вы сами переводите деньги получателю и прикладываете чек. ANT не принимает и не списывает деньги.',
+      'ANT Free включает проверку другом и «Цену слова». При срыве вы сами переводите деньги получателю и прикладываете чек. ANT не берёт комиссию. Дополнительно можно подключить Pro за 990 ₸ или Party за 2 490 ₸ в месяц. Первые 7 дней одного из тарифов можно попробовать бесплатно. Автосписаний нет.',
     faq_2_q: 'Нужен ли Telegram, чтобы пользоваться?',
     faq_2_a:
       'Нет. Приложение работает в любом современном браузере на телефоне и компьютере, а при подключении бота уведомления удобно получать и в Telegram.',
@@ -149,7 +149,7 @@ const COPY: Record<Lang, Record<string, string>> = {
     faq_title: 'Straight answers about the pilot.',
     faq_1_q: 'Are there any payments, stakes, or fines?',
     faq_1_a:
-      'You can start for free. Add an optional amount in ₸ for a one-time goal. If you miss it, you transfer directly and attach a receipt. ANT never collects or debits money.',
+      'ANT Free includes friend review and pledges. If you miss a pledged goal, you transfer the money directly and attach a receipt. ANT takes no commission. Optional plans cost 990 ₸ for Pro and 2,490 ₸ for Party per month. Try one plan free for 7 days. No automatic charges.',
     faq_2_q: 'Do I need Telegram to use ANT?',
     faq_2_a:
       'No. ANT runs smoothly in any modern phone or desktop browser, with optional Telegram bot alerts.',
@@ -230,7 +230,7 @@ const COPY: Record<Lang, Record<string, string>> = {
     faq_title: 'Пилот туралы қысқаша.',
     faq_1_q: 'Төлемдер, кепілдік немесе айыппұл бар ма?',
     faq_1_a:
-      'Тегін бастауға болады. Бір реттік мақсат үшін соманы теңгемен көрсетуге болады. Орындамасаңыз, ақшаны алушыға өзіңіз аударып, түбіртекті тіркейсіз. ANT ақша қабылдамайды және шоттан ақша алмайды.',
+      'ANT Free тарифіне достың тексеруі мен «Сөз құны» кіреді. Мақсатты орындамасаңыз, ақшаны алушыға өзіңіз аударып, түбіртекті тіркейсіз. ANT комиссия алмайды. Қаласаңыз, айына 990 ₸ төлеп Pro немесе 2 490 ₸ төлеп Party тарифіне қосыла аласыз. Бір тарифті 7 күн тегін сынап көріңіз. Автоматты төлем жоқ.',
     faq_2_q: 'Қолдану үшін Telegram міндетті ме?',
     faq_2_a:
       'Жоқ. Қосымша кез келген заманауи браузерде жұмыс істейді, ал Telegram боты хабарламаларға ыңғайлы.',
