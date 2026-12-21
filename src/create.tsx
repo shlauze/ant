@@ -8,6 +8,7 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
+  type ToggleEvent,
 } from 'react'
 import {
   ArrowLeft,
@@ -29,6 +30,8 @@ import {
   Tag,
   Undo2,
   UserRound,
+  Wallet,
+  Eye,
   Users,
   X,
   type LucideIcon,
@@ -45,13 +48,14 @@ import {
   proofs,
   type Proof,
   type Terms,
+  type Visibility,
   type VisibleGoal,
 } from '../shared'
 import { api, localZone } from './api'
 import { fmt, type Props } from './ui'
 import { PledgeComposerSection, PledgeReviewSummary, validPledge } from './pledge'
 import type { PledgeInput } from '../shared'
-type Draft = Terms & { pledge?: PledgeInput; reviewerId?: string; autoWords?:number }
+type Draft = Terms & { pledge?: PledgeInput; reviewerId?: string; autoWords?: number }
 import { scheduleLabel, dayName, LanguagePicker } from './language'
 
 type Template = Pick<Terms, 'title' | 'result' | 'category' | 'proof'> & { label: string }
@@ -85,31 +89,34 @@ const templates: Template[] = [
     proof: 'photo',
   },
 ]
-const evidence: Record<Proof, { icon: LucideIcon; phrase: string; hint: string; detail: string }> = {
+const evidence: Record<Proof, { icon: LucideIcon; hint: string; detail: string }> = {
   photo: {
     icon: Camera,
-    phrase: 'фото',
     hint: 'Что должно быть видно на фото?',
     detail: 'Фотография или скриншот результата',
   },
   link: {
     icon: Link2,
-    phrase: 'ссылку',
     hint: 'Что должно открыться по ссылке?',
     detail: 'Страница или документ по HTTPS-ссылке',
   },
   pdf: {
     icon: FileType,
-    phrase: 'PDF-файл',
     hint: 'Что должно быть в документе?',
     detail: 'Готовая работа в формате PDF',
   },
   text: {
     icon: FileText,
-    phrase: 'текст',
     hint: 'Что вы опишете в отчёте?',
     detail: 'Короткий письменный отчёт',
   },
+}
+const visibilityNames: Record<Visibility, string> = {
+  private: 'Только я',
+  partner: 'Партнёр',
+  friends: 'Друзья',
+  party: 'Участники пати',
+  link: 'По ссылке',
 }
 const menus = {
   category: 'Категория',
@@ -119,6 +126,10 @@ const menus = {
 type Menu = keyof typeof menus
 const validDue = (due: number, now: number) =>
   Number.isFinite(due) && due >= now + hour && due <= now + day * 7
+
+function revealDetails({ currentTarget }: ToggleEvent<HTMLDetailsElement>) {
+  if (currentTarget.open) currentTarget.scrollIntoView({ block: 'nearest' })
+}
 
 function Illustration({ category }: { category: string }) {
   const index = Math.max(
@@ -509,14 +520,14 @@ type ComposerProps = {
   props: Props
   base?: VisibleGoal
   close: () => void
-  sign: () => void
+  sign: (fromPledge?: boolean) => void
   busy: boolean
   error: string
   clearError: () => void
 }
 export function Create({ props, base, close, sign, busy, error, clearError }: ComposerProps) {
   const { d, run, now, open } = props
-  const pro=!!d.insights
+  const pro = !!d.insights
   const zone = localZone,
     key = 'draft-' + d.me.id
   const blank = (): Draft => {
@@ -527,7 +538,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       result: '',
       category: 'Личное',
       proof: 'photo',
-      mode:'social',
+      mode: 'social',
       due: dueDefault,
       zone,
       shared: false,
@@ -542,7 +553,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
         result: base.result,
         category: base.category,
         proof: base.proof,
-        mode:'social',
+        mode: 'social',
       }
     try {
       const stored: Draft | null = JSON.parse(localStorage.getItem(key) || 'null')
@@ -551,14 +562,24 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
         typeof stored.title === 'string' &&
         typeof stored.result === 'string' &&
         Object.hasOwn(evidence, stored.proof) &&
-        ['free','social'].includes(stored.mode) &&
+        ['free', 'social'].includes(stored.mode) &&
         Number.isFinite(stored.due) &&
         (!stored.repeat ||
           (Array.isArray(stored.repeat.days) &&
             stored.repeat.days.every((n) => Number.isInteger(n) && n >= 1 && n <= 7) &&
             /^([01]\d|2[0-3]):[0-5]\d$/.test(stored.repeat.time)))
       ) {
-        return { ...stored, autoWords:pro && stored.proof==='text' && !stored.repeat && !stored.pledge ? stored.autoWords:undefined, mode:'social', zone, shared: !!d.team && !d.me.demo && stored.shared, pledge: !stored.repeat && !d.me.demo && d.features?.ff_pledge_p2p ? stored.pledge : undefined }
+        return {
+          ...stored,
+          autoWords:
+            pro && stored.proof === 'text' && !stored.repeat && !stored.pledge
+              ? stored.autoWords
+              : undefined,
+          mode: 'social',
+          zone,
+          shared: !!d.team && !d.me.demo && stored.shared,
+          pledge: !stored.repeat && !d.me.demo && d.features?.ff_pledge_p2p ? stored.pledge : undefined,
+        }
       }
     } catch {}
     return blank()
@@ -589,6 +610,8 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       t.proof === x.proof,
   )
   const dirty = !!(x.title || x.result)
+  const privacyEnabled = !!d.features?.ff_privacy_v2 && !d.me.demo
+  const visibilityLabel = x.visibility ? tr(visibilityNames[x.visibility]) : tr('По настройкам профиля')
   const badTitle = !x.title.trim()
   const badResult = x.result.trim().length < 3
   const minute = Math.ceil(now / 60000)
@@ -600,10 +623,14 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
   const badTime = x.repeat ? !first || first !== due : !validDue(x.due, now)
   function schedule(repeat?: Schedule) {
     if (repeat) previousRepeat.current = repeat
-    patch({ repeat, ...(repeat ? { pledge: undefined } : {}), ...(!repeat && !validDue(x.due, now) ? { due: blank().due } : {}) })
+    patch({
+      repeat,
+      ...(repeat ? { pledge: undefined } : {}),
+      ...(!repeat && !validDue(x.due, now) ? { due: blank().due } : {}),
+    })
   }
   const friends = d.friends?.accepted ?? []
-  const selected = friends.find(p=>p.id===(x.pledge?.reviewerId||x.reviewerId))
+  const selected = friends.find((p) => p.id === (x.pledge?.reviewerId || x.reviewerId))
   const proof = evidence[x.proof]
   useEffect(() => {
     const resuming = sessionStorage.getItem('resume') === d.me.id
@@ -618,9 +645,13 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       if (
         !dirty &&
         !x.repeat &&
-        !x.autoWords && !x.reviewerId &&
+        !x.autoWords &&
+        !x.reviewerId &&
         !x.pledge &&
         !x.shared &&
+        x.visibility === undefined &&
+        x.hideTitle === undefined &&
+        x.hideFailure === undefined &&
         x.mode === 'social' &&
         x.category === 'Личное' &&
         x.proof === 'photo' &&
@@ -640,13 +671,13 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
     },
     [],
   )
-  function patch(change: Partial<Draft>) {
+  function patch(change: Partial<Draft>, replace = false) {
     clearError()
     accept(false)
     setScheduleShifted(false)
     set((current) => {
-      const next={...current,...change}
-      if(next.repeat || next.pledge || next.proof!=='text' || next.shared) delete next.autoWords
+      const next = { ...(replace ? blank() : current), ...change }
+      if (next.repeat || next.pledge || next.proof !== 'text' || next.shared) delete next.autoWords
       return next
     })
   }
@@ -677,16 +708,16 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
     if (t && t === template) return
     if (t) {
       const { title, result, category, proof } = x
-      saveUndo(undo ?? { title, result, category, proof })
+      saveUndo(undo ?? { title, result, category, proof, autoWords: x.autoWords })
       patch({ title: tr(t.title), result: tr(t.result), category: t.category, proof: t.proof })
     } else if (undo) {
       if (undo.repeat) previousRepeat.current = undo.repeat
-      patch(undo)
+      patch(undo, 'due' in undo)
       saveUndo(undefined)
     } else {
       saveUndo(x)
       previousRepeat.current = undefined
-      patch(blank())
+      patch({}, true)
     }
     validate(false)
   }
@@ -694,12 +725,10 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
     e.preventDefault()
     if (busy) return
     validate(true)
-    if (x.autoWords!==undefined && (!pro||!Number.isInteger(x.autoWords)||x.autoWords<10||x.autoWords>500)){
-      changeStep(false)
-      content.current?.scrollTo(0,0)
-      return
-    }
-    if (badTitle || badResult || badTime || !validPledge(x.pledge,d)) {
+    const badCount =
+      x.autoWords !== undefined &&
+      (!pro || !Number.isInteger(x.autoWords) || x.autoWords < 10 || x.autoWords > 500)
+    if (badTitle || badResult || badTime || badCount || !validPledge(x.pledge, d)) {
       if (review) {
         if (x.repeat && first > 0 && x.due !== first) {
           patch({ due: first })
@@ -712,9 +741,16 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
           ? title.current
           : badResult
             ? result.current
-            : form.current?.querySelector<HTMLButtonElement>('.weekRow button, .dueChip')
-        input?.focus()
-        input?.scrollIntoView({ block: 'nearest' })
+            : (form.current?.querySelector<HTMLElement>(
+                badTime
+                  ? '.weekRow button, .dueChip'
+                  : badCount
+                    ? '#wordCount'
+                    : '.pledgeBox [aria-invalid=true], .pledgeBox input:invalid, .pledgeBox select:invalid',
+              ) ?? form.current?.querySelector<HTMLElement>('.pledgeBox [role=alert]'))
+        input?.focus({ preventScroll: true })
+        const field = input?.closest('.taskField, .weekly, .deadlineRow, .countFields') || input
+        field?.scrollIntoView({ block: 'nearest' })
       })
       return
     }
@@ -732,14 +768,14 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       return
     }
     if (!agreed) return
-    const { pledge, reviewerId: _reviewerId, autoWords,...baseTerms } = x
+    const { pledge, reviewerId: _reviewerId, autoWords, ...baseTerms } = x
     void run(
       {
         action: 'activate',
         ...(pledge ? { pledge: { ...pledge, accepted: agreed } } : {}),
-        ...(autoWords?{autoWords}:{}),
-        ...(!autoWords && !pledge && selected?{reviewerId:selected.id}:{}),
-        terms: { ...baseTerms,mode:'social', title: x.title.trim(), result: x.result.trim() },
+        ...(autoWords ? { autoWords } : {}),
+        ...(!autoWords && !pledge && selected ? { reviewerId: selected.id } : {}),
+        terms: { ...baseTerms, mode: 'social', title: x.title.trim(), result: x.result.trim() },
         accept: agreed,
       },
       tr('Обязательство начато'),
@@ -795,32 +831,6 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   {tr('Повторяющаяся')}
                 </button>
               </div>
-              <div className="peerSetup stack" data-testid="peer-setup">
-                {x.autoWords===undefined && !x.pledge && <label>
-                  <b><UserRound size={17} aria-hidden="true"/> {tr('Проверка другом')}</b>
-                  {friends.length>0 ? <select aria-label={tr('Кто проверит цель')} value={selected?.id||''} onChange={e=>patch({reviewerId:e.target.value})}>
-                    <option value="">{tr('Пригласить по ссылке после старта')}</option>
-                    {friends.map(f=><option key={f.id} value={f.id}>{f.name} · {f.id.slice(-6)}</option>)}
-                  </select> : <small>{tr('После старта отправьте другу ссылку на проверку.')}</small>}
-                </label>}
-                {!x.repeat && !x.pledge && (pro||x.autoWords!==undefined) && <>
-                  <label className="check autoSwitch">
-                    <input type="checkbox" checked={x.autoWords!==undefined} onChange={e=>patch(e.target.checked?{autoWords:100,proof:'text',shared:false,visibility:'private',reviewerId:undefined}:{autoWords:undefined})}/>
-                    {tr('Автопроверка объёма текста')} · Pro
-                  </label>
-                  {x.autoWords!==undefined && <>
-                    <label>{tr('Минимум слов')}<input type="number" min={10} max={500} step={1} required value={x.autoWords||''} onChange={e=>patch({autoWords:Number(e.target.value)})}/></label>
-                    <small>{tr('От 10 до 500 слов. ANT считает слова, но не оценивает содержание. Только без ставки.')}</small>
-                    {!pro && <p role="alert">{tr('Нужен ANT Pro или Party')}</p>}
-                    {attempted && (!Number.isInteger(x.autoWords)||x.autoWords<10||x.autoWords>500) && <p role="alert">{tr('Введите целое число от 10 до 500')}</p>}
-                  </>}
-                </>}
-                {x.autoWords===undefined && !x.repeat && (d.me.demo ?
-                  <p className="peerPreview"><b>{tr('Цена слова')}</b> · 1 000 / 3 000 / 5 000 ₸<br/>{tr('Войдите и добавьте друга, чтобы указать сумму. Можно начать бесплатно.')}</p>
-                  : d.features?.ff_pledge_p2p && <PledgeComposerSection d={d} onInvite={()=>open('profile','friends')} value={x.pledge} reviewerId={selected?.id} attempted={attempted} onChange={pledge=>{
-                      patch({pledge,reviewerId:pledge?.reviewerId || x.pledge?.reviewerId || x.reviewerId})
-                    }}/>)}
-              </div>
               {x.repeat && (
                 <Weekly
                   value={x.repeat}
@@ -828,45 +838,9 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   first={first ? fmt(first, zone, now) : ''}
                 />
               )}
-              <div>
-                <div className="templateHead">
-                  <span>{tr('Быстрый старт')}</span>
-                  {undo ? (
-                    <button type="button" onClick={() => switchTemplate()}>
-                      <Undo2 size={15} />
-                      {tr('Отменить')}
-                    </button>
-                  ) : (
-                    dirty && (
-                      <button type="button" onClick={() => switchTemplate()}>
-                        <RotateCcw size={14} />
-                        {tr('Сбросить')}
-                      </button>
-                    )
-                  )}
-                </div>
-                <div className="taskTemplates" role="group" aria-label={tr('Шаблоны')}>
-                  {templates.map((t) => (
-                    <button
-                      key={tr(t.label)}
-                      type="button"
-                      aria-pressed={template === t}
-                      onClick={() => switchTemplate(t)}
-                    >
-                      <Illustration category={t.category} />
-                      {tr(t.label)}
-                      {template === t && (
-                        <span className="templateCheck">
-                          <Check size={12} />
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
               <div className="taskField">
                 <div className="taskLine">
-                  <label htmlFor="taskTitle">{tr('Я обязуюсь')}</label>
+                  <label htmlFor="taskTitle">{tr('Цель')}</label>
                   <Chip
                     label={tr('Категория')}
                     icon={Tag}
@@ -876,45 +850,71 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                     {tr(x.category)}
                   </Chip>
                 </div>
-                <input
-                  id="taskTitle"
-                  ref={title}
-                  aria-label={tr('Я обязуюсь — цель')}
-                  value={x.title}
-                  maxLength={100}
-                  required
-                  aria-invalid={attempted && badTitle}
-                  aria-describedby={attempted && badTitle ? 'titleError' : undefined}
-                  placeholder={tr('Например, пробежать 5 км')}
-                  enterKeyHint="next"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                      e.preventDefault()
-                      result.current?.focus()
-                    }
-                  }}
-                  onChange={(e) => {
-                    saveUndo(undefined)
-                    patch({ title: e.target.value })
-                  }}
-                />
+                <div className="templateHead">
+                  <input
+                    id="taskTitle"
+                    ref={title}
+                    value={x.title}
+                    maxLength={100}
+                    required
+                    aria-invalid={attempted && badTitle}
+                    aria-describedby={attempted && badTitle ? 'titleError' : undefined}
+                    placeholder={tr('Например, пробежать 5 км')}
+                    enterKeyHint="next"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                        e.preventDefault()
+                        result.current?.focus()
+                      }
+                    }}
+                    onChange={(e) => {
+                      saveUndo(undefined)
+                      patch({ title: e.target.value })
+                    }}
+                  />
+                  {(undo || dirty) && (
+                    <button
+                      type="button"
+                      onClick={() => switchTemplate()}
+                      aria-label={undo ? tr('Отменить') : tr('Сбросить')}
+                      title={undo ? tr('Отменить') : tr('Сбросить черновик')}
+                    >
+                      {undo ? <Undo2 size={17} /> : <RotateCcw size={16} />}
+                      <span>{undo ? tr('Отменить') : tr('Сбросить')}</span>
+                    </button>
+                  )}
+                </div>
                 {attempted && badTitle && (
                   <p id="titleError" className="taskError" role="alert">
                     {tr('Напишите, что хотите сделать.')}
                   </p>
                 )}
+                <div className="taskTemplates" role="group" aria-label={tr('Шаблоны')}>
+                  <span aria-hidden="true">{tr('Шаблоны')}</span>
+                  {templates.map((t) => (
+                    <button
+                      key={t.label}
+                      type="button"
+                      title={tr(t.title)}
+                      aria-pressed={template === t}
+                      onClick={() => switchTemplate(t)}
+                    >
+                      <Illustration category={t.category} />
+                      {tr(t.label)}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="taskField">
                 <div className="taskLine">
-                  <label htmlFor="taskResult">{tr('Отправлю')}</label>
+                  <label htmlFor="taskResult">{tr('Результат')}</label>
                   <Chip label={tr('Формат отчёта')} icon={proof.icon} onClick={() => openMenu('proof')}>
-                    {tr(proof.phrase)}
+                    {tr(proofs[x.proof])}
                   </Chip>
                 </div>
                 <textarea
                   id="taskResult"
                   ref={result}
-                  aria-label={tr('Отправлю — ожидаемый результат')}
                   value={x.result}
                   minLength={3}
                   maxLength={600}
@@ -942,74 +942,233 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   </p>
                 )}
                 {!x.repeat && (
-                  <>
-                    <div className="taskLine">
+                  <div className="deadlineRow">
+                    <button
+                      className="settingRow dueChip"
+                      type="button"
+                      aria-haspopup="dialog"
+                      aria-label={tr('Срок выполнения') + ' ' + fmt(x.due, zone, now)}
+                      aria-describedby={badTime ? 'dueError' : undefined}
+                      onClick={() => openMenu('due')}
+                    >
+                      <CalendarDays aria-hidden size={18} />
                       <span>{tr('Срок')}</span>
-                      <Chip
-                        kind="dueChip"
-                        label={tr('Срок выполнения')}
-                        icon={CalendarDays}
-                        onClick={() => openMenu('due')}
-                      >
-                        {fmt(x.due, zone, now)}
-                      </Chip>
-                    </div>
+                      <strong>{fmt(x.due, zone, now)}</strong>
+                      <ChevronDown size={16} aria-hidden />
+                    </button>
                     {badTime && (
-                      <p className="taskError" role="alert">
+                      <p id="dueError" className="taskError" role="alert">
                         {tr('Укажите новый срок от 1 часа до 7 суток.')}
                       </p>
                     )}
-                  </>
+                  </div>
                 )}
-                {x.autoWords===undefined && d.team && !d.me.demo && (
-                  <label className="check taskShare">
-                    <input
-                      type="checkbox"
-                      checked={x.shared}
-                      onChange={(e) => patch({ shared: e.target.checked })}
-                    />
-                    {tr('Показывать название и статус в пати')}
-                  </label>
-                )}
-                {x.autoWords===undefined && d.features?.ff_privacy_v2 && !d.me.demo && (
-                  <>
-                    <div className="taskLine">
-                      <span>{tr('Видимость')}</span>
-                      <select
-                        aria-label={tr('Видимость')}
-                        value={x.visibility ?? ''}
-                        onChange={(e) =>
-                          patch({
-                            visibility: (e.target.value || undefined) as typeof x.visibility,
-                            ...(e.target.value === 'party' ? { shared: true } : {}),
-                          })
-                        }
-                      >
-                        <option value="">{tr('По настройкам профиля')}</option>
-                        <option value="private">{tr('Только я')}</option>
-                        <option value="partner">{tr('Партнёр')}</option>
-                        <option value="friends">{tr('Друзья')}</option>
-                        {d.team && <option value="party">{tr('Участники пати')}</option>}
-                        <option value="link">{tr('По ссылке')}</option>
-                      </select>
+                <div className="peerSetup" data-testid="peer-setup">
+                  {x.autoWords === undefined &&
+                    !x.pledge &&
+                    (friends.length ? (
+                      <label className="settingRow reviewerSelect">
+                        <UserRound size={18} aria-hidden />
+                        <span>{tr('Проверка другом')}</span>
+                        <strong>{selected?.name || tr('По ссылке')}</strong>
+                        <ChevronDown size={16} aria-hidden />
+                        <select
+                          aria-label={tr('Кто проверит цель')}
+                          value={selected?.id || ''}
+                          onChange={(e) => patch({ reviewerId: e.target.value })}
+                        >
+                          <option value="">{tr('Пригласить по ссылке после старта')}</option>
+                          {friends.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name} · {f.id.slice(-6)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : (
+                      <details onToggle={revealDetails}>
+                        <summary className="settingRow">
+                          <UserRound size={18} aria-hidden />
+                          <span>{tr('Проверка другом')}</span>
+                          <strong>{tr('По ссылке')}</strong>
+                          <ChevronDown size={16} aria-hidden />
+                        </summary>
+                        <p>{tr('После старта отправьте другу ссылку на проверку.')}</p>
+                      </details>
+                    ))}
+                  {x.autoWords === undefined &&
+                    !x.repeat &&
+                    (d.me.demo ? (
+                      <details onToggle={revealDetails}>
+                        <summary className="settingRow">
+                          <Wallet size={18} aria-hidden />
+                          <span>{tr('Цена слова')}</span>
+                          <strong>{tr('Без ставки')}</strong>
+                          <ChevronDown size={16} aria-hidden />
+                        </summary>
+                        <div className="pledgeHelp">
+                          <p>
+                            {tr(
+                              'Войдите и добавьте друга, чтобы указать сумму. Можно начать бесплатно.',
+                            )}
+                          </p>
+                          <button type="button" onClick={() => sign(true)}>
+                            {tr('Создать профиль или войти')} <ArrowRight size={16} />
+                          </button>
+                        </div>
+                      </details>
+                    ) : (
+                      d.features?.ff_pledge_p2p && (
+                        <PledgeComposerSection
+                          d={d}
+                          onInvite={() => open('profile', 'friends')}
+                          value={x.pledge}
+                          reviewerId={selected?.id}
+                          attempted={attempted}
+                          onChange={(pledge) => {
+                            patch({
+                              pledge,
+                              reviewerId: pledge?.reviewerId || x.pledge?.reviewerId || x.reviewerId,
+                            })
+                          }}
+                        />
+                      )
+                    ))}
+                  {!x.repeat && !x.pledge && (pro || x.autoWords !== undefined) && (
+                    <div>
+                      <label className="settingRow autoSwitch">
+                        <FileText size={18} aria-hidden />
+                        <span>{tr('Автопроверка объёма текста')} · Pro</span>
+                        <input
+                          type="checkbox"
+                          checked={x.autoWords !== undefined}
+                          onChange={(e) =>
+                            patch(
+                              e.target.checked
+                                ? {
+                                    autoWords: 100,
+                                    proof: 'text',
+                                    shared: false,
+                                    visibility: 'private',
+                                    reviewerId: undefined,
+                                  }
+                                : { autoWords: undefined },
+                            )
+                          }
+                        />
+                      </label>
+                      {x.autoWords !== undefined && (
+                        <div className="countFields">
+                          <label>
+                            {tr('Минимум слов')}
+                            <input
+                              id="wordCount"
+                              type="number"
+                              min={10}
+                              max={500}
+                              step={1}
+                              required
+                              value={x.autoWords || ''}
+                              onChange={(e) => patch({ autoWords: Number(e.target.value) })}
+                            />
+                          </label>
+                          <small>
+                            {tr(
+                              'От 10 до 500 слов. ANT считает слова, но не оценивает содержание. Только без ставки.',
+                            )}
+                          </small>
+                          {!pro && <p role="alert">{tr('Нужен ANT Pro или Party')}</p>}
+                          {attempted &&
+                            (!Number.isInteger(x.autoWords) ||
+                              x.autoWords < 10 ||
+                              x.autoWords > 500) && (
+                              <p className="taskError" role="alert">
+                                {tr('Введите целое число от 10 до 500')}
+                              </p>
+                            )}
+                        </div>
+                      )}
                     </div>
-                    <label className="check taskShare">
-                      <input
-                        type="checkbox"
-                        checked={x.hideTitle ?? Boolean(d.privacy?.hideTitles)}
-                        onChange={(e) => patch({ hideTitle: e.target.checked })}
-                      />
-                      {tr('Скрыть название от других')}
-                    </label>
-                    <label className="check taskShare">
-                      <input
-                        type="checkbox"
-                        checked={x.hideFailure ?? Boolean(d.privacy?.hideFailures)}
-                        onChange={(e) => patch({ hideFailure: e.target.checked })}
-                      />
-                      {tr('Скрыть провал от других')}
-                    </label>
-                  </>
+                  )}
+                </div>
+                {x.autoWords === undefined && !d.me.demo && (d.team || privacyEnabled) && (
+                  <details onToggle={revealDetails}>
+                    <summary className="settingRow">
+                      <Eye size={18} aria-hidden />
+                      <span>{tr('Видимость')}</span>
+                      <strong>
+                        {x.shared
+                          ? tr('Участники пати')
+                          : privacyEnabled
+                            ? visibilityLabel
+                            : tr('Скрыто')}
+                      </strong>
+                      <ChevronDown size={16} aria-hidden />
+                    </summary>
+                    <div className="privacyFields">
+                      {d.team && (
+                        <label className="check taskShare">
+                          <input
+                            type="checkbox"
+                            checked={x.shared}
+                            onChange={(e) =>
+                              patch({
+                                shared: e.target.checked,
+                                ...(!e.target.checked && x.visibility === 'party'
+                                  ? { visibility: 'private' }
+                                  : {}),
+                              })
+                            }
+                          />
+                          {tr('Показывать название и статус в пати')}
+                        </label>
+                      )}
+                      {privacyEnabled && (
+                        <>
+                          <div className="privacyChoice">
+                            <span>{tr('Видимость')}</span>
+                            <select
+                              aria-label={tr('Видимость')}
+                              value={x.visibility ?? ''}
+                              onChange={(e) =>
+                                patch({
+                                  visibility: (e.target.value || undefined) as typeof x.visibility,
+                                  ...(e.target.value === 'party'
+                                    ? { shared: true }
+                                    : x.visibility === 'party' || e.target.value === 'private'
+                                      ? { shared: false }
+                                      : {}),
+                                })
+                              }
+                            >
+                              <option value="">{tr('По настройкам профиля')}</option>
+                              <option value="private">{tr('Только я')}</option>
+                              <option value="partner">{tr('Партнёр')}</option>
+                              <option value="friends">{tr('Друзья')}</option>
+                              {d.team && <option value="party">{tr('Участники пати')}</option>}
+                              <option value="link">{tr('По ссылке')}</option>
+                            </select>
+                          </div>
+                          <label className="check taskShare">
+                            <input
+                              type="checkbox"
+                              checked={x.hideTitle ?? Boolean(d.privacy?.hideTitles)}
+                              onChange={(e) => patch({ hideTitle: e.target.checked })}
+                            />
+                            {tr('Скрыть название от других')}
+                          </label>
+                          <label className="check taskShare">
+                            <input
+                              type="checkbox"
+                              checked={x.hideFailure ?? Boolean(d.privacy?.hideFailures)}
+                              onChange={(e) => patch({ hideFailure: e.target.checked })}
+                            />
+                            {tr('Скрыть провал от других')}
+                          </label>
+                        </>
+                      )}
+                    </div>
+                  </details>
                 )}
               </div>
             </div>
@@ -1050,8 +1209,19 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                 <div>
                   <UserRound />
                   {tr('Проверит')}
-                  <b>{x.autoWords?tr('Автопроверка')+' · '+x.autoWords+' '+tr('слов'):selected?.name || tr('Друг по ссылке')}</b>
+                  <b>
+                    {x.autoWords
+                      ? tr('Автопроверка') + ' · ' + x.autoWords + ' ' + tr('слов')
+                      : selected?.name || tr('Друг по ссылке')}
+                  </b>
                 </div>
+                {privacyEnabled && (
+                  <div>
+                    <Eye />
+                    {tr('Видимость')}
+                    <b>{visibilityLabel}</b>
+                  </div>
+                )}
                 {d.team && !d.me.demo && (
                   <div>
                     <Users />
@@ -1060,7 +1230,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   </div>
                 )}
               </div>
-              {x.pledge && <PledgeReviewSummary value={x.pledge} d={d}/>}
+              {x.pledge && <PledgeReviewSummary value={x.pledge} d={d} />}
               <button type="button" className="editTask" onClick={() => changeStep(false)}>
                 <Pencil size={16} />
                 {tr('Изменить условия')}
@@ -1086,7 +1256,15 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   )}
                 </p>
                 <p>
-                  {x.autoWords ? tr('От 10 до 500 слов. ANT считает слова, но не оценивает содержание. Только без ставки.') : x.pledge ? tr('Если друг не проверит отчёт за сутки, перевод не потребуется.') : selected ? tr('Друг получит уведомление после старта.') : tr('После старта отправьте другу ссылку на проверку.')}
+                  {x.autoWords
+                    ? tr(
+                        'От 10 до 500 слов. ANT считает слова, но не оценивает содержание. Только без ставки.',
+                      )
+                    : x.pledge
+                      ? tr('Если друг не проверит отчёт за сутки, перевод не потребуется.')
+                      : selected
+                        ? tr('Друг получит уведомление после старта.')
+                        : tr('После старта отправьте другу ссылку на проверку.')}
                 </p>
               </div>
               {d.me.demo ? (

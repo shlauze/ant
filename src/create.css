@@ -1,17 +1,17 @@
 /* ANT commitment editor */
 .composerDialog,
 .taskOptions {
-  --gutter: 26px;
+  --gutter: 24px;
   --surface: #121313;
   --control: #1b1d1d;
-  --hint: #919593;
+  --hint: #999d9b;
   --chip: #252e17;
   --chip-border: #3d4a26;
   --divider: #2b2d2b;
-  --curve: 15px;
+  --curve: 13px;
   background: var(--surface);
   border: 1px solid var(--line2);
-  width: 544px;
+  width: 548px;
   max-width: calc(100vw - 36px);
   max-height: min(94vh, 960px);
   max-height: min(94dvh, 960px);
@@ -24,6 +24,7 @@
 }
 .composerDialog {
   overflow: hidden;
+  outline: 0;
 }
 [data-theme='light'] :is(.composerDialog, .taskOptions) {
   --surface: #fff;
@@ -46,7 +47,6 @@
   margin: 0;
 }
 .taskHead,
-.templateHead,
 .taskLine,
 .taskOption,
 .clockRow,
@@ -58,14 +58,14 @@
   align-items: center;
 }
 .taskHead {
-  padding: 18px calc(var(--gutter) - 5px) 17px var(--gutter);
+  padding: 14px calc(var(--gutter) - 4px) 14px var(--gutter);
   gap: 12px;
   flex-shrink: 0;
   border-bottom: 1px solid var(--divider);
 }
 .taskHead h2 {
   flex: 1;
-  font-size: 25px;
+  font-size: 23px;
   letter-spacing: -0.045em;
   outline: none;
 }
@@ -101,8 +101,8 @@
 .taskStage {
   display: flex;
   flex-direction: column;
-  padding: 14px var(--gutter) 0;
-  gap: 18px;
+  padding: 16px var(--gutter) 0;
+  gap: 14px;
   animation: taskEnter 180ms ease-out;
 }
 @keyframes taskEnter {
@@ -111,38 +111,47 @@
     transform: translateY(5px);
   }
 }
+/* Keep edits reversible without moving the other fields when a template is selected. */
 .templateHead {
-  min-height: 34px;
-  justify-content: space-between;
-  margin-bottom: 7px;
-  font-size: 14px;
-  font-weight: 550;
-  color: var(--sub);
+  position: relative;
+}
+.templateHead:has(button) input {
+  padding-inline-end: 114px;
 }
 .templateHead button {
-  font-size: 13px;
-  gap: 5px;
-  min-height: 34px;
   color: var(--sub);
-  border-radius: 6px;
+  position: absolute;
+  inset: 4px 5px 4px auto;
+  font-size: 13px;
+  font-weight: 540;
+  gap: 5px;
+  border-radius: 9px;
+  padding-inline: 9px;
+  background: var(--control);
 }
 .taskTemplates {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  align-items: center;
+  margin-top: 4px;
+}
+.taskTemplates > span {
+  color: var(--sub);
+  font-size: 13px;
+  padding-inline-end: 3px;
 }
 .taskTemplates button {
-  position: relative;
-  flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding: 12px 4px 10px;
-  background: var(--control);
-  border-radius: var(--curve);
+  padding: 4px 2px;
+  min-height: 36px;
+  color: var(--fg);
   border: 1px solid var(--line2);
-  font-size: 13.5px;
-  letter-spacing: -0.02em;
-  font-weight: 580;
+  border-radius: 10px;
+  font-size: 13px;
+  letter-spacing: -0.018em;
+  font-weight: 540;
 }
 .taskArt {
   flex: none;
@@ -171,76 +180,48 @@
   border-color: var(--green);
   color: var(--green);
 }
-.taskTemplates button[aria-pressed='true'] .taskArt {
-  background: var(--chip);
-  background: color-mix(in srgb, var(--green) 14%, transparent);
-  border-color: var(--green);
-  border-color: color-mix(in srgb, var(--green) 38%, transparent);
-  color: var(--green);
+.taskTemplates .taskArt {
+  width: auto;
+  height: auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
 }
-.templateCheck {
-  position: absolute;
-  right: 6px;
-  top: 6px;
-  width: 17px;
-  height: 17px;
-  display: grid;
-  place-items: center;
-  background: var(--acid);
-  border-radius: 50%;
-  color: var(--ink);
-}
-.templateCheck svg {
-  stroke-width: 3;
+.taskTemplates .taskArt svg {
+  width: 18px;
+  height: 18px;
 }
 .taskField {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 9px;
+  gap: 5px;
 }
 .taskLine {
-  gap: 10px;
-  min-height: 38px;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
 }
-.taskLine > label,
-.taskLine > span {
-  font-size: 18px;
-  color: var(--fg);
+.taskLine > label {
+  font-size: 16px;
   line-height: 1.25;
-  font-weight: 620;
-  letter-spacing: -0.035em;
+  font-weight: 640;
+  letter-spacing: -0.028em;
 }
 .taskChip {
-  gap: 7px;
-  padding: 0 11px 0 12px;
-  min-height: 39px;
-  background: var(--chip);
+  gap: 6px;
+  padding: 0 5px 0 8px;
+  margin-right: -5px;
+  min-height: 38px;
   color: var(--green);
-  border: 1px solid var(--chip-border);
-  border-radius: 12px;
-  font-size: 15px;
-  letter-spacing: -0.02em;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  border-radius: 9px;
+  font-size: 14px;
+  letter-spacing: -0.015em;
+  font-weight: 570;
 }
 .taskChip svg:last-child {
   stroke-width: 2.1;
 }
 .categoryChip {
-  margin-left: auto;
-  min-height: 34px;
-  font-size: 13px;
-  padding: 0 10px;
-  border-color: var(--line2);
   color: var(--sub);
-  background: transparent;
-  gap: 6px;
-  border-radius: 20px;
-}
-.categoryChip svg:first-of-type {
-  width: 14px;
-  height: 14px;
 }
 .taskField input,
 .taskField textarea,
@@ -248,7 +229,7 @@
   background: var(--control);
   border: 1px solid var(--line2);
   border-radius: var(--curve);
-  padding: 14px 16px;
+  padding: 11px 14px;
   line-height: 1.45;
   font-size: 16px;
   color: var(--fg);
@@ -259,7 +240,7 @@
 }
 .taskField textarea {
   resize: vertical;
-  min-height: 76px;
+  min-height: 70px;
   max-height: 180px;
   field-sizing: content;
 }
@@ -274,21 +255,190 @@
   box-shadow: 0 0 0 3px rgba(198, 250, 55, 0.14);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 11%, transparent);
 }
+/* Common settings form one list. Disclosures grow inside the scrollable body. */
 .taskSettings {
-  display: grid;
-  gap: 12px;
-  padding: 18px 0 4px;
+  border-top: 1px solid var(--divider);
+  margin-top: 3px;
+}
+.taskSettings > * + *,
+.peerSetup > * + * {
   border-top: 1px solid var(--divider);
 }
-.taskSettings .taskLine > span {
-  min-width: 94px;
+.settingRow,
+.taskSettings .pledgeSwitch {
+  position: relative;
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 52px;
+  gap: 10px;
+  padding: 7px 0;
+  text-align: left;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 570;
+  letter-spacing: -0.018em;
+  list-style: none;
 }
-.taskShare {
-  margin-top: 2px;
+.settingRow::-webkit-details-marker {
+  display: none;
+}
+.settingRow > svg {
+  color: var(--sub);
+}
+.settingRow > strong {
+  font: inherit;
+  text-align: right;
+  letter-spacing: -0.015em;
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 500;
+  max-width: 54%;
+  margin-left: auto;
+}
+.settingRow > span {
+  min-width: 0;
+}
+.settingRow.dueChip strong,
+.pledgeSwitch:has(:checked) strong {
+  color: var(--green);
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+.taskSettings details[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.taskSettings details > p,
+.taskSettings .pledgeHelp p {
+  font-size: 14px;
+  margin: 0;
+}
+.taskSettings details > p,
+.deadlineRow p {
+  padding-bottom: 12px;
+}
+.reviewerSelect select {
+  width: 100%;
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  cursor: pointer;
+}
+.reviewerSelect:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+  border-radius: 8px;
+}
+.taskSettings .pledgeEditor {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--divider);
+}
+.peerSetup > .pledgeEditor:first-child {
+  border-top: none;
+}
+.taskSettings .pledgeSwitch > span {
+  display: block;
+}
+.pledgeHelp {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+}
+.pledgeHelp small {
+  flex: 1 1 170px;
+}
+.pledgeHelp button {
+  justify-content: flex-start;
+  gap: 5px;
+  min-height: 38px;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 600;
+}
+.taskSettings .settingRow input[type='checkbox'] {
+  appearance: none;
+  margin: 0;
+  height: 24px;
+  min-height: 24px;
+  border-radius: 24px;
+  width: 42px;
+  flex: 0 0 42px;
+  background: var(--control);
+  border: 1px solid var(--line2);
+  padding: 3px;
+}
+.settingRow input[type='checkbox']::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--sub);
+}
+.taskSettings .autoSwitch input[type='checkbox'] {
+  margin-left: auto;
+}
+.taskSettings .settingRow input:checked {
+  background: var(--acid);
+  border-color: var(--green);
+}
+.settingRow input:checked::before {
+  transform: translateX(18px);
+  background: var(--ink);
+}
+.settingRow:has(input:disabled),
+.settingRow input:disabled {
+  cursor: default;
+}
+.settingRow input:disabled {
+  opacity: 0.6;
+}
+@media (forced-colors: active) {
+  .taskSettings .settingRow input[type='checkbox'] {
+    appearance: auto;
+  }
+  .settingRow input::before {
+    display: none;
+  }
+}
+.privacyFields,
+.countFields,
+.pledgeFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 14px;
+  gap: 10px;
+  font-size: 14px;
+}
+.privacyChoice {
+  display: grid;
+  gap: 6px;
+}
+.privacyFields .taskShare {
+  min-height: 36px;
+  align-items: center;
+}
+.peerSetup .pledgeActions > button {
+  min-width: 0;
+  flex: 1 1 78px;
+  padding-inline: 4px;
+}
+.peerSetup [aria-invalid='true'] {
+  border-color: #de7770;
 }
 .taskActions {
   flex: none;
-  padding: 20px var(--gutter) 24px;
+  padding: 14px var(--gutter) 18px;
+  border-top: 1px solid var(--divider);
   background: var(--surface);
 }
 .taskActions .primary,
@@ -296,7 +446,7 @@
   font-size: 16px;
   font-weight: 720;
   letter-spacing: -0.025em;
-  min-height: 54px;
+  min-height: 50px;
   border-radius: var(--curve);
   gap: 10px;
   padding: 10px 12px;
@@ -488,7 +638,7 @@
 }
 .taskReview {
   gap: 16px;
-  padding-top: 22px;
+  padding-block: 18px;
 }
 .reviewTop {
   gap: 12px;
@@ -574,7 +724,11 @@
     color: var(--green);
   }
   .taskChip:hover {
-    border-color: var(--green);
+    color: var(--green);
+    background: var(--chip);
+  }
+  .settingRow:not(:has(:disabled)):hover > svg,
+  .settingRow:hover strong {
     color: var(--green);
   }
   .taskOption:hover,
@@ -614,58 +768,20 @@
     min-height: 40px;
   }
   .taskStage {
-    gap: 16px;
-    padding-top: 10px;
-  }
-  .templateHead {
-    margin-bottom: 6px;
-  }
-  .taskTemplates {
-    gap: 7px;
-  }
-  .taskTemplates button {
-    font-size: 13px;
-    padding: 9px 0 8px;
-    gap: 4px;
-  }
-  .taskTemplates .taskArt {
-    width: 38px;
-    height: 38px;
-    border-radius: 11px;
-  }
-  .taskTemplates .taskArt svg {
-    width: 20px;
-    height: 20px;
-  }
-  .taskChip:not(.categoryChip) {
-    min-height: 42px;
-  }
-  .categoryChip {
-    min-height: 36px;
-  }
-  .taskLine > label,
-  .taskLine > span {
-    font-size: 17px;
-  }
-  .taskField {
-    gap: 8px;
-  }
-  .taskField input,
-  .taskField textarea {
-    padding: 13px;
-  }
-  .taskSettings {
-    padding-top: 15px;
-    gap: 10px;
-  }
-  .taskSettings .taskLine > span {
-    min-width: 86px;
+    gap: 12px;
+    padding-top: 12px;
   }
   .taskActions {
-    padding-block: 16px calc(18px + env(safe-area-inset-bottom));
+    padding-block: 12px calc(14px + env(safe-area-inset-bottom));
   }
-  .taskActions .primary {
-    min-height: 52px;
+  .taskTemplates button {
+    min-height: 40px;
+  }
+  .taskChip {
+    min-height: 40px;
+  }
+  .taskHead .langPicker {
+    height: 40px;
   }
   .taskOptions .optionBody {
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
@@ -680,7 +796,39 @@
     font-size: 14px;
   }
 }
-@media (max-width: 360px), (max-height: 700px) {
+@media (max-width: 505px) {
+  .taskTemplates {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .taskTemplates > span,
+  .templateHead button span {
+    display: none;
+  }
+  .templateHead:has(button) input {
+    padding-inline-end: 48px;
+  }
+  .templateHead button {
+    width: 40px;
+  }
+  .taskTemplates button {
+    gap: 3px;
+  }
+  .settingRow,
+  .taskSettings .pledgeSwitch {
+    gap: 7px;
+    font-size: 14px;
+  }
+  .settingRow > strong {
+    font-size: 13px;
+  }
+}
+@media (max-width: 383px) {
+  .taskTemplates .taskArt {
+    display: none;
+  }
+}
+@media (max-width: 360px), (max-height: 710px) {
   .composerDialog,
   .taskOptions {
     --gutter: 14px;
@@ -692,55 +840,30 @@
   .taskHead h2 {
     font-size: 19px;
   }
-  .taskTemplates button {
-    font-size: 12px;
-    gap: 3px;
-    padding-block: 6px;
-  }
-  .taskTemplates .taskArt {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-  }
-  .taskTemplates .taskArt svg {
-    width: 17px;
-    height: 17px;
-  }
-  .taskTemplates {
-    gap: 6px;
-  }
   .taskStage {
-    gap: 11px;
-    padding-top: 5px;
+    gap: 9px;
+    padding-top: 9px;
   }
   .taskField {
-    gap: 6px;
+    gap: 3px;
   }
   .taskField input,
   .taskField textarea {
-    padding: 10px 12px;
+    padding: 9px 12px;
   }
   .taskField textarea {
-    min-height: 64px;
+    min-height: 62px;
   }
+  .taskTemplates button,
   .taskChip {
-    font-size: 14px;
-    gap: 5px;
-    padding: 0 9px;
+    min-height: 36px;
   }
-  .taskLine {
-    gap: 6px;
+  .taskTemplates button {
+    font-size: 12px;
   }
-  .taskLine > label,
-  .taskLine > span {
-    font-size: 16px;
-  }
-  .taskSettings {
-    gap: 7px;
-    padding-top: 10px;
-  }
-  .taskSettings .taskLine > span {
-    min-width: 76px;
+  .settingRow,
+  .taskSettings .pledgeSwitch {
+    min-height: 46px;
   }
   .taskActions {
     padding-block: 10px calc(12px + env(safe-area-inset-bottom));
@@ -749,6 +872,7 @@
     font-size: 15px;
     min-height: 48px;
   }
+
   .reviewDetails > div {
     gap: 6px;
     font-size: 13px;
@@ -782,9 +906,6 @@
   }
 }
 @media (max-width: 320px) {
-  .taskTemplates {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .quickDates,
   .dateGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -796,10 +917,30 @@
   }
 }
 
-.peerSetup {min-width:0;gap:10px;overflow-wrap:anywhere}
-.peerSetup > label {display:grid;gap:6px;min-width:0}
-.peerSetup > label b {display:flex;align-items:center;gap:7px}
-.peerSetup select {min-width:0;width:100%;max-width:100%;min-height:44px}
-.peerSetup .peerPreview {padding:12px 14px;margin:0;border-radius:14px;background:var(--soft);font-size:14px;line-height:1.45}
-.peerSetup .pledgeActions > button {min-width:0;flex:1 1 78px;padding-inline:4px}
-.peerSetup > label.autoSwitch {display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px}
+@media (max-width: 340px) {
+  .taskHead h2 {
+    font-size: 16px;
+  }
+  .taskChip {
+    font-size: 13px;
+  }
+  .settingRow,
+  .taskSettings .pledgeSwitch {
+    gap: 6px;
+  }
+  .settingRow > strong {
+    max-width: 47%;
+  }
+}
+@media (max-height: 480px) {
+  .taskHead {
+    padding-block: 4px;
+  }
+  .taskActions {
+    padding-block: 6px calc(6px + env(safe-area-inset-bottom));
+  }
+  .taskActions .primary {
+    min-height: 44px;
+    padding: 6px;
+  }
+}
