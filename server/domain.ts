@@ -1,3 +1,5 @@
+import { disconnect, notificationChat, pair } from './telegram-links.ts'
+import { notificationBot } from './telegram-config.ts'
 import {accessFor,billingOverview,membershipAction} from './membership.ts'
 import {insights} from './insights.ts'
 import {wordCount} from '../shared.ts'
@@ -272,7 +274,7 @@ export function fallback(s: Store, g: Goal, why: string, t = Date.now()) {
   systemNotify(s, g.owner, 'Выберите друга для проверки', g, false, t)
   logEvent(s, g.owner, 'partner_fallback', g)
 }
-function reviewDeadline(g: Goal) {
+export function reviewDeadline(g: Goal) {
   return Math.max(g.submissions[0].at, g.assignedAt ?? 0) + day
 }
 function checkFriend(s: Store, owner: string, reviewer: string) {
@@ -353,6 +355,10 @@ function rollSchedules(s: Store, t: number) {
 }
 export function tick(s: Store, t: number) {
   let dirty = rollSchedules(s, t)
+  if(s.telegramCodes?.some(c=>c.expires<=t)){
+    s.telegramCodes=s.telegramCodes.filter(c=>c.expires>t)
+    dirty=true
+  }
   const reminderGoals = new Map<string, Goal[]>()
   for (const g of s.goals) {
     if (!isOpen(g)) {
@@ -628,6 +634,7 @@ export function view(s: Store, u: Account, code?: string, now = Date.now()): Dat
     ...(weeklyReportOn ? { weeklyReport: getLatestWeeklyReportView(s, u, now) } : {}),
     ...(notificationsV2On ? { notificationPrefs: getNotificationPrefs(u.id) } : {}),
     now,
+    telegramBot: notificationBot(),
     botName: process.env.BOT_NAME?.replace(/^@/, '') || undefined,
     googleClientId: process.env.GOOGLE_CLIENT_ID || undefined,
     pushVapidPublicKey: process.env.VAPID_PUBLIC_KEY || undefined,
@@ -781,6 +788,29 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
   const admin = () => check(u.admin, 'Нужны права администратора', 403)
   const reason = () => str(600, 3).parse(b.reason)
   switch (action) {
+    case 'telegramConnect':
+    case 'telegramDisconnect':
+    case 'telegramTest': {
+      personal()
+      check(space==='live')
+      if(action==='telegramDisconnect'){
+        disconnect(s,u)
+        return
+      }
+      allowed()
+      check(notificationBot(),'Бот пока недоступен',409)
+      if(action==='telegramConnect'){
+        check(pair(s,u,b.code,t),'Код недействителен или чат уже привязан к другому профилю',409)
+        systemNotify(s,uid,'Уведомления Telegram подключены',undefined,false,t)
+        return
+      }
+      check(notificationChat(s,u),'Сначала подключите Telegram',409)
+      const sent=s.telegramTestAt??={}
+      check(!sent[uid]||t-sent[uid]>=60000,'Повторите через минуту',429)
+      sent[uid]=t
+      systemNotify(s,uid,'Проверка доставки в Telegram',undefined,false,t)
+      return
+    }
     case 'startTrial':
     case 'stopTrial':
     case 'requestPlan':
@@ -1441,6 +1471,8 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       s.jobs = s.jobs.filter((j) => j.uid !== uid)
       s.logs = s.logs.filter((l) => l.actor !== uid && l.target !== uid && !idSet.has(l.target))
       for (const stmt of deleteByUidStmts) stmt.run(uid)
+      disconnect(s,u)
+      if(s.telegramTestAt) delete s.telegramTestAt[uid]
       if (s.memberships) delete s.memberships[uid]
       deleteUserFoundationData(uid)
       audit(s, 'system', 'Удаление аккаунта', 'deleted')

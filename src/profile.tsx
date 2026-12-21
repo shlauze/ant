@@ -172,6 +172,9 @@ export function Profile({
           <ChevronRight />
         </button>
       )}
+      <button className="row lined" type="button" onClick={()=>open('telegram')}>
+        <Bell/><span className="grow">{tr('Уведомления Telegram')}{u.bot?' ✓':''}</span><ChevronRight/>
+      </button>
       {edit && (
         <form
           className="stack"
@@ -214,23 +217,6 @@ export function Profile({
               'Не более трёх напоминаний в день. Если тихие часы заканчиваются после срока, напоминание пропускается.',
             )}
           </small>
-          <p>
-            {u.bot
-              ? tr('Уведомления приходят в Telegram и в ANT.')
-              : tr(
-                  'Уведомления доступны в центре уведомлений ANT. Для доставки через бота войдите из Telegram.',
-                )}
-          </p>
-          {d.botName && (
-            <a
-              className="anchor"
-              href={'https://t.me/' + d.botName + '?start=ant'}
-              target="_blank"
-              rel="noopener"
-            >
-              {tr('Открыть бота ↗')}
-            </a>
-          )}
           <button className="primary" type="submit">
             {tr('Сохранить')}
           </button>
@@ -250,10 +236,10 @@ export function Profile({
                 <b>Telegram</b>
                 <small>
                   {u.tg
-                    ? tr('Привязан · уведомления в боте') + (u.bot ? ' ✓' : '')
+                    ? tr('Вход через Telegram')
                     : d.botName
-                      ? tr('Откройте @') + d.botName + tr(' для входа без пароля и уведомлений')
-                      : tr('Для привязки укажите BOT_TOKEN, BOT_NAME и HTTPS PUBLIC_URL')}
+                      ? tr('Откройте @') + d.botName + tr(' для входа без пароля')
+                      : tr('Настройте доставку в разделе «Уведомления Telegram».')}
                 </small>
               </div>
               {u.tg ? (

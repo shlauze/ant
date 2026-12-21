@@ -151,7 +151,7 @@ ANT_FLAGS="ff_privacy_v2,ff_friends,ff_invitations_v2,ff_self_verify,ff_party_v2
 | `npm run test:load` | Нагрузочный тест на 1 000 одновременных пользователей (`tests/load.mjs`) |
 | `npm run pilot:flags` | Применение пилотного пресета feature flags в SQLite |
 | `npm run admin -- <login> [remove]` | Выдача или снятие прав администратора в `live` space |
-| `npm run webhook` | Регистрация Telegram Bot Webhook (`PUBLIC_URL`, `BOT_TOKEN`, `WEBHOOK_SECRET`) |
+| `npm run webhook` | [Telegram](docs/TELEGRAM.md) · ручная регистрация webhook для своего сервера. Railway настраивает его при старте. |
 | `npm run backup` | Онлайн-бэкап SQLite (`node:sqlite` backup + `PRAGMA integrity_check`) |
 
 ## Документация

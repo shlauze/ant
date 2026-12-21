@@ -30,7 +30,7 @@
     "test:browsers": "node tests/browsers.mjs",
     "test:responsive": "node tests/responsive.mjs",
     "test:push-onboarding": "node tests/push-onboarding.mjs",
-    "test:ui": "npm run qa && npm run test:flow && npm run test:composer && npm run test:languages && npm run test:csp && npm run test:pilot && npm run test:devices && npm run test:landing && npm run test:reliability && npm run test:pledge-ui && node tests/freemium-ui.mjs",
+    "test:ui": "npm run qa && npm run test:flow && npm run test:composer && npm run test:languages && npm run test:csp && npm run test:pilot && npm run test:devices && npm run test:landing && npm run test:reliability && npm run test:pledge-ui && node tests/freemium-ui.mjs && node tests/telegram-ui.mjs",
     "pilot:flags": "node --env-file-if-exists=.env server/pilot.ts",
     "test:pledge-ui": "node tests/pledge-ui.mjs"
   },

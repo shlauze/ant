@@ -51,6 +51,7 @@ const Report = lazy(() => import('./forms').then((m) => ({ default: m.Report }))
 const Detail = lazy(() => import('./forms').then((m) => ({ default: m.Detail })))
 const Installation = lazy(() => import('./forms').then((m) => ({ default: m.Installation })))
 const Invite = lazy(() => import('./forms').then((m) => ({ default: m.Invite })))
+const TelegramSettings=lazy(()=>import('./telegram').then(m=>({default:m.TelegramSettings})))
 const Plans = lazy(()=>import('./plans').then(m=>({default:m.Plans})))
 const Insights = lazy(()=>import('./plan-insights').then(m=>({default:m.Insights})))
 const Profile = lazy(() => import('./profile').then((m) => ({ default: m.Profile })))
@@ -85,6 +86,7 @@ const pages = [
   ['stats', 'Статистика', ChartNoAxesColumn],
 ] as const
 const titles: Record<string, string> = {
+  telegram:'Уведомления Telegram',
   plans:'Тарифы ANT',
   insights:'ИИ-партнёр и аналитика',
   teamInsights:'Командная аналитика',
@@ -274,6 +276,10 @@ function App() {
       url.searchParams.delete('new')
       history.replaceState(history.state, '', url)
       open('new')
+    } else if (url.searchParams.get('target') === 'telegram') {
+      url.searchParams.delete('target')
+      history.replaceState(history.state,'',url)
+      open('telegram')
     } else if (url.searchParams.get('target') === 'plans') {
       url.searchParams.delete('target')
       history.replaceState(history.state,'',url)
@@ -537,6 +543,7 @@ function App() {
       }
       open('new')
     } else if (resume === 'plans') open('plans')
+    else if (resume === 'telegram') open('telegram')
     else if (resume === 'party') go('party')
     else link(state)
     after.current = ''
@@ -728,6 +735,7 @@ function App() {
               )
             }
           >
+            {name==='telegram' && <TelegramSettings props={props} signIn={()=>{after.current='telegram';open('login')}}/>}
             {name==='plans' && <Plans props={props} initial={id} register={()=>{after.current='plans';open('register')}}/>}
             {(name==='insights'||name==='teamInsights') && <Insights props={props} team={name==='teamInsights'} />}
             {name === 'profile' && (
@@ -815,6 +823,7 @@ function App() {
             {name === 'pushOnboarding' && <PushOnboarding close={close} />}
             {name === 'notifications' && (
               <>
+                <button className="secondary wide" type="button" onClick={()=>open('telegram')}>{tr('Уведомления Telegram')}{u.bot?' ✓':''}</button>
                 {!isPushEnabled() && (
                   <button type="button" className="secondary wide" onClick={() => open('pushOnboarding')}>
                     <Bell size={17} />

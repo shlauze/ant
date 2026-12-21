@@ -1,3 +1,4 @@
+import {notificationChat} from './telegram-links.ts'
 import { z } from 'zod'
 import {
   DEFAULT_NOTIFICATION_PREFS,
@@ -148,7 +149,7 @@ export function dispatchNotification(s: Store, opts: DispatchNotificationOpts): 
   user.alerts.unshift(a)
   user.alerts.length = Math.min(100, user.alerts.length)
 
-  if (user.tg && user.bot) {
+  if (notificationChat(s,user)) {
     if (!v2On) {
       s.jobs.push({
         uid: opts.uid,
@@ -161,7 +162,7 @@ export function dispatchNotification(s: Store, opts: DispatchNotificationOpts): 
     } else if (inferredCategory !== 'reminders' || user.reminders) {
       const quietNow = priority === 'standard' && isQuietWindow(user, t)
       const nextAt = quietNow ? nextWallEpoch(user.endQuiet, user.zone, t) : t
-      const windowStillOpen = !(opts.reminder && opts.goal && nextAt >= opts.goal.due)
+      const windowStillOpen = !(opts.reminder && opts.goal && opts.goal.owner===user.id && nextAt >= opts.goal.due)
       if (windowStillOpen) {
         s.jobs.push({
           uid: opts.uid,

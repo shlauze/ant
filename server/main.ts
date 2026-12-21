@@ -33,6 +33,7 @@ import { canViewProof } from './policy.ts'
 import { purgeOldJobs, registerJobHandler, runDueJobs } from './scheduler.ts'
 import { generateWeeklyReportForUser } from './weekly-report.ts'
 import { buildAccessContext } from './social.ts'
+import {bootstrapTelegram} from './telegram-config.ts'
 import { webhook, deliver, telegram } from './bot.ts'
 import { sample } from './sample.ts'
 import { flushPostHogPilot } from './posthog.ts'
@@ -345,20 +346,16 @@ app.post('/api/auth', { config: { rateLimit: { max: 25, timeWindow: 60000 } } },
       const u = s.users.find((a) => a.id === existing.uid)
       check(u, 'Сеанс завершён', 401)
       if (u.tg === tgLink.tg) {
-        if (tgLink.bot && !u.bot) {
-          u.bot = true
-          save('live', s)
-        }
         return { ok: true, linked: true }
       }
-      const conflict = s.users.find((a) => a.tg === tgLink.tg && a.id !== u.id)
+      const conflict = s.users.find((a) => (a.tg === tgLink.tg || s.telegramChats?.[a.id]===tgLink.tg) && a.id !== u.id)
+      check(!s.telegramChats?.[u.id]||s.telegramChats[u.id]===tgLink.tg,'Этот аккаунт Telegram уже привязан к другому профилю',409)
       check(!conflict, 'Этот аккаунт Telegram уже привязан к другому профилю', 409)
       const inserted = db
         .prepare('INSERT OR IGNORE INTO dedup VALUES(?,?)')
         .run(tgLink.key, Date.now() + hour)
       check(inserted.changes, 'Запрос уже обработан. Откройте приложение заново.', 409)
       u.tg = tgLink.tg
-      if (tgLink.bot) u.bot = true
       audit(s, u.id, 'telegram_linked', u.id)
       save('live', s)
       return { ok: true, linked: true }
@@ -398,6 +395,13 @@ app.post('/api/auth', { config: { rateLimit: { max: 25, timeWindow: 60000 } } },
         .run(tg.key, Date.now() + hour)
       check(inserted.changes, 'Вход уже выполнен. Откройте приложение заново.', 409)
     }
+    // A delivery-only code must never create a login or grant access to the paired web account.
+    if (tg && !u) {
+      check(
+        !Object.values(s.telegramChats ?? {}).includes(tg.tg) && !s.users.some(x=>x.tg===tg.tg),
+        'Этот аккаунт Telegram уже привязан к другому профилю', 409,
+      )
+    }
     const registered = b.action === 'register' || Boolean(tg && !u)
     if (registered) {
       check(!u, 'Этот логин уже занят', 409)
@@ -408,7 +412,7 @@ app.post('/api/auth', { config: { rateLimit: { max: 25, timeWindow: 60000 } } },
         name: p.name,
         hash: tg ? undefined : hash,
         tg: tg?.tg,
-        bot: tg?.bot || false,
+        bot: false,
         created: Date.now(),
         alerts: [],
         zone: p.zone,
@@ -437,7 +441,6 @@ app.post('/api/auth', { config: { rateLimit: { max: 25, timeWindow: 60000 } } },
       check(u && validLogin, 'Неверный логин или пароль', 401)
       if (!tg) loginFailures.delete(name)
     }
-    if (tg?.bot) u.bot = true
     logEvent(s, u.id, 'visit')
     save('live', s)
     const token = createSession(reply, previous, 'live', u.id)
@@ -754,6 +757,7 @@ const url = await app.listen({
   port: Number(process.env.PORT || 4173),
 })
 console.log('ANT', url)
+bootstrapTelegram()
 remoteBackup()
 if (phoneUrl) console.log('На телефоне', phoneUrl)
 let shuttingDown = false
