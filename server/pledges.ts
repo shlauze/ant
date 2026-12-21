@@ -1,3 +1,4 @@
+import { pledgeFunds } from '../shared.ts'
 import { z } from 'zod'
 import {
   PLEDGE_CANCEL_MS,
@@ -58,6 +59,7 @@ function ensure(ok: unknown, message: string, statusCode = 400): asserts ok {
 }
 const parsed = z
   .object({
+    reviewerId: z.string().min(1).max(100),
     amountKzt: z.number().int().min(PLEDGE_MIN_KZT).max(PLEDGE_MAX_KZT),
     beneficiaryKind: z.enum(['friend', 'party', 'charity']),
     recipientUserId: z.string().min(1).max(100).optional(),
@@ -83,10 +85,22 @@ export function createPledge(s: Store, owner: Account, goal: Goal, raw: unknown,
     409,
   )
   const p = parsed.parse(raw)
+  ensure(
+    p.reviewerId !== owner.id &&
+      areFriends(owner.id, p.reviewerId) &&
+      !isBlockedBetween(owner.id, p.reviewerId) &&
+      s.users.some((a) => a.id === p.reviewerId && !a.blocked && !a.demo),
+    'Выберите друга для проверки',
+    403,
+  )
+  ensure(!goal.friend || goal.friend === p.reviewerId, 'Выберите друга для проверки')
   let recipient: string | null = null
   let charity: string | null = null
   if (p.beneficiaryKind === 'charity') {
-    ensure(p.charityKey && !p.recipientUserId, 'Укажите название благотворительной организации')
+    ensure(
+      p.charityKey && pledgeFunds.some((f) => f.key === p.charityKey) && !p.recipientUserId,
+      'Укажите название благотворительной организации',
+    )
     charity = p.charityKey
   } else {
     ensure(p.recipientUserId && !p.charityKey, 'Выберите получателя')
@@ -105,7 +119,6 @@ export function createPledge(s: Store, owner: Account, goal: Goal, raw: unknown,
       'Получатель должен быть другом или участником вашей пати',
       403,
     )
-    ensure(goal.friend !== recipient, 'Получатель не может проверять выполнение цели')
   }
   transaction(() => {
     db.prepare(
@@ -115,12 +128,16 @@ export function createPledge(s: Store, owner: Account, goal: Goal, raw: unknown,
     ledger(getPledgeRowByGoal(goal.id)!, owner.id, 'pledge_created', now)
   })
   goal.commitmentMode = 'financial'
-  if (!goal.friend && goal.mode === 'free') goal.verificationMethod = 'admin'
+  goal.mode = 'social'
+  goal.friend = p.reviewerId
+  goal.verificationMethod = 'friend'
+  delete goal.invite
+  delete goal.candidate
 }
-export function assertIndependentReviewer(goal: Goal, reviewerId: string) {
+export function assertAssignedReviewer(goal: Goal, reviewerId: string) {
   ensure(
-    getPledgeRowByGoal(goal.id)?.recipient_user_id !== reviewerId,
-    'Получатель не может проверять выполнение цели',
+    goal.commitmentMode !== 'financial' || goal.friend === reviewerId,
+    'Проверить может только назначенный друг',
     403,
   )
 }
@@ -176,7 +193,7 @@ export function syncPledges(s: Store, now: number, notify?: PledgeNotify) {
     else if (goal.status === 'void' || goal.status === 'cancelled') next = 'cancelled'
     else if (goal.status === 'appeal') next = 'awaiting_appeal'
     else if (goal.status === 'failed') {
-      const final = Boolean(goal.resolved || (goal.failedAt && now >= goal.failedAt + 2 * day))
+      const final = finalFailure(goal, now)
       next = final ? (row.status === 'receipt_submitted' ? row.status : 'due') : 'awaiting_appeal'
     }
     if (transition(row, next, 'system', now)) {
@@ -208,7 +225,7 @@ export function canAccessReceipt(row: PledgeRow, viewer: Account) {
     ownerId: row.owner_id,
     recipientId: row.recipient_user_id,
     viewerId: viewer.id,
-    viewerIsAdmin: !!viewer.admin && !viewer.demo,
+    viewerIsAdmin: row.beneficiary_kind === 'charity' && !!viewer.admin && !viewer.demo,
     viewerBlocked: !!viewer.blocked,
     blockedBetween: isBlockedBetween(row.owner_id, viewer.id),
     status: row.status,
@@ -233,7 +250,9 @@ export function projectPledgeForViewer(
     amountKzt: row.amount_kzt,
     currency: 'KZT',
     beneficiaryKind: row.beneficiary_kind,
+    donationUrl: pledgeFunds.find((f) => f.key === row.charity_key)?.url,
     recipientName:
+      pledgeFunds.find((f) => f.key === row.charity_key)?.name ||
       row.charity_key ||
       s.users.find((u) => u.id === row.recipient_user_id)?.name ||
       'Получатель недоступен',
@@ -350,14 +369,24 @@ export function confirmPledgeReceipt(
   )
 }
 function finalFailure(g: Goal, now: number) {
-  return g.status === 'failed' && Boolean(g.resolved || (g.failedAt && now >= g.failedAt + 2 * day))
+  return (
+    g.status === 'failed' &&
+    Boolean(
+      g.resolved ||
+      (g.failedAt &&
+        now >= g.failedAt + 2 * day &&
+        !(g.commitmentMode === 'financial' && g.outcome === 'rejected')),
+    )
+  )
 }
 export function pledgeMetrics(s: Store, now: number) {
   const rows = all.all() as unknown as PledgeRow[]
   const ids = new Set(rows.map((p) => p.goal_id))
   const terminal = (g: Goal) => g.due <= now && (g.status === 'confirmed' || finalFailure(g, now))
   const withPledge = s.goals.filter((g) => ids.has(g.id) && terminal(g))
-  const without = s.goals.filter((g) => !ids.has(g.id) && terminal(g))
+  const without = s.goals.filter(
+    (g) => !ids.has(g.id) && g.commitmentMode !== 'financial' && terminal(g),
+  )
   const rate = (goals: Goal[]) =>
     goals.length
       ? Math.round((100 * goals.filter((g) => g.status === 'confirmed').length) / goals.length) +

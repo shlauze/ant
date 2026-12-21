@@ -219,7 +219,12 @@ export const PLEDGE_MAX_KZT = 20000
 export const PLEDGE_CANCEL_MS = 15 * 60_000
 export type PledgeBeneficiary = 'friend' | 'party' | 'charity'
 export type PledgeStatus = 'committed' | 'awaiting_appeal' | 'due' | 'receipt_submitted' | 'settled' | 'released' | 'cancelled'
+export const pledgeFunds = [
+  {key:'dara',name:'Дара',url:'https://www.dara.kz/howtohelp/online-donation/'},
+  {key:'ayala',name:'AYALA',url:'https://www.ayala.kz/ru/we-help-1/'},
+] as const
 export interface PledgeInput {
+  reviewerId?: string
   amountKzt: number
   beneficiaryKind: PledgeBeneficiary
   recipientUserId?: string
@@ -227,6 +232,7 @@ export interface PledgeInput {
   accepted: boolean
 }
 export interface PledgeView {
+  donationUrl?: string
   goalId: string
   ownerId: string
   ownerName: string
@@ -387,6 +393,7 @@ export interface PartnershipState {
   pending: PartnerRequestView[]
 }
 export type Post = {
+  pendingSettlement?: boolean
   id: string
   title: string
   author: Person

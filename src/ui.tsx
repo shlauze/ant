@@ -758,8 +758,8 @@ export const PartyCard = memo(function PartyCard({
       </Empty>
     )
   const confirmedIds = new Set(team.feed.filter((f) => f.status === 'confirmed').map((f) => f.author.id))
-  const firstPendingReview = d.reviews.find((g) => g.status === 'submitted')
-  const pendingReviews = d.reviews.filter((g) => g.status === 'submitted').length
+  const firstPendingReview = d.reviews.find((g) => ['submitted','appeal'].includes(g.status))
+  const pendingReviews = d.reviews.filter((g) => ['submitted','appeal'].includes(g.status)).length
   const latestPost = team.feed[0]
   return (
     <div className="partyCard panel">
@@ -841,7 +841,7 @@ export const PostLine = memo(function PostLine({ post: p, props }: { post: Post;
       <Avatar a={p.author} />
       <div className="grow">
         <b>{p.author.name}</b> <span className="muted">· {tr(states[p.status])}</span>
-        <small>{p.title}</small>
+        <small>{p.title}</small>{p.pendingSettlement&&<small>{tr('Обещание ожидает расчёта')}</small>}
       </div>
       {review ? (
         <button className="smallBtn" onClick={() => open('detail', p.id)}>

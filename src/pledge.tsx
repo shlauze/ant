@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CheckCircle2, FileText, ShieldCheck, Wallet } from 'lucide-react'
 import {
+  pledgeFunds,
   PLEDGE_MAX_KZT,
   PLEDGE_MIN_KZT,
   type Data,
@@ -17,7 +18,7 @@ export const formatKzt = (amount: number) =>
   new Intl.NumberFormat('ru-KZ', { maximumFractionDigits: 0 }).format(amount) + ' ₸'
 const statuses: Record<PledgeStatus, string> = {
   committed: 'Обещание зафиксировано',
-  awaiting_appeal: 'Ожидается итог апелляции',
+  awaiting_appeal: 'Расчёт приостановлен',
   due: 'Ожидается чек перевода',
   receipt_submitted: 'Чек на проверке',
   settled: 'Чек подтверждён',
@@ -26,6 +27,7 @@ const statuses: Record<PledgeStatus, string> = {
 }
 export function validPledge(value: PledgeInput | undefined, d: Data) {
   if (!value) return true
+  if (!d.friends?.accepted.some((f) => f.id === value.reviewerId)) return false
   if (!d.features?.ff_pledge_p2p || d.pledgeSummary?.pending.length) return false
   if (
     !Number.isInteger(value.amountKzt) ||
@@ -33,10 +35,7 @@ export function validPledge(value: PledgeInput | undefined, d: Data) {
     value.amountKzt > PLEDGE_MAX_KZT
   )
     return false
-  if (value.beneficiaryKind === 'charity')
-    return (
-      !!value.charityKey && value.charityKey.trim().length >= 3 && value.charityKey.trim().length <= 100
-    )
+  if (value.beneficiaryKind === 'charity') return pledgeFunds.some((f) => f.key === value.charityKey)
   return (
     (value.beneficiaryKind === 'friend' ? d.friends?.accepted : d.team?.members)?.some(
       (p) => p.id !== d.me.id && p.id === value.recipientUserId,
@@ -73,7 +72,13 @@ export function PledgeComposerSection({
           onChange={(e) =>
             onChange(
               e.target.checked
-                ? { amountKzt: 0, beneficiaryKind: 'charity', accepted: false }
+                ? {
+                    amountKzt: 1000,
+                    reviewerId: friends[0]?.id,
+                    recipientUserId: friends[0]?.id,
+                    beneficiaryKind: 'friend',
+                    accepted: false,
+                  }
                 : undefined,
             )
           }
@@ -85,6 +90,35 @@ export function PledgeComposerSection({
       {blocked && <p className="notice">{tr('Сначала завершите предыдущий расчёт по цене слова')}</p>}
       {value && (
         <>
+          <label>
+            {tr('Кто проверит цель')}
+            <select
+              required
+              value={value.reviewerId || ''}
+              onChange={(e) => onChange({ ...value, reviewerId: e.target.value })}
+            >
+              <option value="">{tr('Выберите друга для проверки')}</option>
+              {friends.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!friends.length && <p>{tr('Сначала добавьте друга')}</p>}
+          <div className="pledgeActions" style={{ flexWrap: 'wrap' }}>
+            {[1000, 3000, 5000].map((n) => (
+              <button
+                type="button"
+                key={n}
+                aria-pressed={value.amountKzt === n}
+                className={value.amountKzt === n ? 'primary' : 'secondary'}
+                onClick={() => onChange({ ...value, amountKzt: n })}
+              >
+                {formatKzt(n)}
+              </button>
+            ))}
+          </div>
           <label>
             {tr('Сумма в тенге')}
             <input
@@ -108,6 +142,12 @@ export function PledgeComposerSection({
               onChange={(e) =>
                 onChange({
                   amountKzt: value.amountKzt,
+                  reviewerId: value.reviewerId,
+                  ...(e.target.value === 'charity'
+                    ? { charityKey: 'dara' }
+                    : {
+                        recipientUserId: e.target.value === 'friend' ? value.reviewerId : party[0]?.id,
+                      }),
                   beneficiaryKind: e.target.value as PledgeInput['beneficiaryKind'],
                   accepted: false,
                 })
@@ -125,12 +165,17 @@ export function PledgeComposerSection({
           {value.beneficiaryKind === 'charity' ? (
             <label>
               {tr('Название благотворительной организации')}
-              <input
-                maxLength={100}
+              <select
                 value={value.charityKey || ''}
                 onChange={(e) => onChange({ ...value, charityKey: e.target.value })}
                 required
-              />
+              >
+                {pledgeFunds.map((f) => (
+                  <option value={f.key} key={f.key}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
             </label>
           ) : (
             <label>
@@ -155,7 +200,9 @@ export function PledgeComposerSection({
             )}
           </small>
           <small>
-            {tr('Получатель не может проверять выполнение цели. Отмена доступна в течение 15 минут.')}
+            {tr(
+              'Друг может получить перевод. Если он отклонит отчёт, потребуется ваше согласие. Отмена доступна 15 минут.',
+            )}
           </small>
           {attempted && !validPledge(value, d) && (
             <p className="error" role="alert">
@@ -169,7 +216,7 @@ export function PledgeComposerSection({
 }
 export function PledgeReviewSummary({ value, d }: { value: PledgeInput; d: Data }) {
   const name =
-    value.charityKey ||
+    pledgeFunds.find((f) => f.key === value.charityKey)?.name ||
     (value.beneficiaryKind === 'friend' ? d.friends?.accepted : d.team?.members)?.find(
       (p) => p.id === value.recipientUserId,
     )?.name
@@ -179,11 +226,15 @@ export function PledgeReviewSummary({ value, d }: { value: PledgeInput; d: Data 
         {tr('Цена слова')} · {formatKzt(value.amountKzt)}
       </b>
       <p>
+        {tr('Кто проверит цель')} · {d.friends?.accepted.find((f) => f.id === value.reviewerId)?.name}
+        <br />
         {tr('Получатель при невыполнении')}: {name}
       </p>
       <small>{tr('Перевод совершается вне ANT. Залог не резервируется на банковском счёте.')}</small>
       <small>
-        {tr('Получатель не может проверять выполнение цели. Отмена доступна в течение 15 минут.')}
+        {tr(
+          'Друг может получить перевод. Если он отклонит отчёт, потребуется ваше согласие. Отмена доступна 15 минут.',
+        )}
       </small>
     </div>
   )
@@ -272,6 +323,18 @@ export function PledgeDetailCard({
       )}
       {p.canSubmitReceipt && (
         <>
+          <b>
+            {tr('Закрыть обещание')} · {formatKzt(p.amountKzt)} → {p.recipientName}
+          </b>
+          {p.donationUrl ? (
+            <a href={p.donationUrl} target="_blank" rel="noopener noreferrer">
+              {tr('Перейти на сайт фонда')}
+            </a>
+          ) : (
+            p.beneficiaryKind !== 'charity' && (
+              <p>{tr('Уточните реквизиты у получателя и сделайте перевод в Kaspi самостоятельно.')}</p>
+            )
+          )}
           <p>{tr('Если вы уже сделали перевод, загрузите чек. Скройте лишние банковские данные.')}</p>
           <label>
             {tr('Чек перевода')}{' '}
@@ -304,7 +367,9 @@ export function PledgeDetailCard({
         <>
           <label className="check">
             <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-            {tr('Подтверждаю, что проверил получение перевода')}
+            {p.beneficiaryKind === 'charity'
+              ? tr('Я проверил сумму и фонд в чеке')
+              : tr('Подтверждаю, что проверил получение перевода')}
           </label>
           <div className="pledgeActions">
             <button
@@ -322,7 +387,7 @@ export function PledgeDetailCard({
               onClick={() => void decide('confirm')}
             >
               <CheckCircle2 size={16} />
-              {tr('Подтвердить чек')}
+              {p.beneficiaryKind === 'charity' ? tr('Подтвердить чек') : tr('Получение подтверждено')}
             </button>
           </div>
         </>

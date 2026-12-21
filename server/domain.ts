@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import {
   createPledge, getPledgeRowByGoal, projectPledgeForViewer, getPledgeSummary,
-  getPledgeReviews, syncPledges, assertPledgeCancellation, assertIndependentReviewer,
+  getPledgeReviews, syncPledges, assertPledgeCancellation, assertAssignedReviewer,
   submitPledgeReceipt, confirmPledgeReceipt, pledgeMetrics,
 } from './pledges.ts'
 import {
@@ -248,6 +248,15 @@ export function record(g: Goal, by: string, what: string, reason?: string, at = 
   g.audit.unshift({ by, what, reason, at })
 }
 export function fallback(s: Store, g: Goal, why: string, t = Date.now()) {
+  if(g.commitmentMode==='financial'){
+    g.status='void'
+    delete g.friend
+    delete g.invite
+    delete g.candidate
+    record(g,'system','Проверка прекращена без перевода',why,t)
+    systemNotify(s,g.owner,'Проверка прекращена без перевода',g,false,t)
+    return
+  }
   if (g.friend) systemNotify(s, g.friend, 'Проверка передана администратору')
   g.fallback = why
   delete g.friend
@@ -443,6 +452,7 @@ export function tick(s: Store, t: number) {
 export function canReview(g: Goal, u: Account) {
   return (
     g.owner !== u.id &&
+    (g.commitmentMode!=='financial'||(g.friend===u.id&&!u.blocked&&!isBlockedBetween(g.owner,u.id))) &&
     ((g.status === 'submitted' && (g.friend ? g.friend === u.id : u.admin)) ||
       (g.status === 'appeal' && u.admin))
   )
@@ -465,7 +475,7 @@ export function view(s: Store, u: Account, code?: string, now = Date.now()): Dat
   if (activePartnerId) relevantOwnerIds.add(activePartnerId)
   if (p) for (const mid of p.members) relevantOwnerIds.add(mid)
   const reviewCandidates = s.goals.filter(
-    (g) => g.friend === u.id && ['active', 'paused', 'submitted'].includes(g.status),
+    (g) => g.friend === u.id && (['active', 'paused', 'submitted'].includes(g.status) || (g.commitmentMode==='financial' && g.status==='appeal')),
   )
   for (const g of reviewCandidates) relevantOwnerIds.add(g.owner)
   const privacyMap = getPrivacyMap([...relevantOwnerIds])
@@ -518,6 +528,7 @@ export function view(s: Store, u: Account, code?: string, now = Date.now()): Dat
           author: person(g.owner),
           status: g.status,
           changed: g.changed,
+          ...(g.status==='failed' && g.commitmentMode==='financial' && ['due','receipt_submitted'].includes(getPledgeRowByGoal(g.id)?.status||'') ? {pendingSettlement:true}:{}),
           count: p.likes[g.id]?.length || 0,
           liked: p.likes[g.id]?.includes(u.id) || false,
         }
@@ -869,7 +880,9 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       }
       if (b.pledge !== undefined) {
         check(space === 'live', 'Цена слова недоступна',403)
+        check(s.flags.invites,'Приглашения временно выключены')
         createPledge(s,u,g,b.pledge,t)
+        if(!partnerId) systemNotify(s,g.friend!,'Вас выбрали для проверки цели с ценой слова',g,false,t,uid)
       }
       record(g, uid, 'Условия приняты', undefined, t)
       if (partnerId) {
@@ -929,7 +942,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       }
       const g = s.goals.find((g) => g.invite === code && inviteUntil(g) > t)
       check(g && g.owner !== uid, 'Приглашение недоступно')
-      assertIndependentReviewer(g,uid)
+      assertAssignedReviewer(g,uid)
       check(!isBlockedBetween(uid, g.owner), 'Приглашение недоступно', 403)
       check(!g.candidate || g.candidate === uid, 'Другой участник уже принял приглашение')
       if (g.candidate === uid) return
@@ -1437,7 +1450,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       own()
       check(g.candidate && g.invite && t < inviteUntil(g) && g.candidate !== uid)
       check(!isBlockedBetween(uid, g.candidate), 'Пользователь недоступен', 403)
-      assertIndependentReviewer(g,g.candidate)
+      assertAssignedReviewer(g,g.candidate)
       g.friend = g.candidate
       delete g.invite
       delete g.candidate
@@ -1478,7 +1491,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       return
     case 'decline':
       check((uid === g.friend || (uid === g.owner && g.invite)) && isOpen(g))
-      fallback(s, g, 'Приглашение отозвано или друг отказался')
+      fallback(s, g, 'Приглашение отозвано или друг отказался', t)
       return
     case 'visibility':
       own()
@@ -1520,7 +1533,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
       const partnerId = getActivePartnerId(uid)
       check(partnerId, 'Активный партнёр не выбран')
       check(!isBlockedBetween(uid, partnerId), 'Пользователь недоступен', 403)
-      assertIndependentReviewer(g,partnerId)
+      assertAssignedReviewer(g,partnerId)
       g.friend = partnerId
       delete g.invite
       delete g.candidate
@@ -1609,7 +1622,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
     case 'review': {
       check(g.status === 'submitted' && canReview(g, u), 'Проверка передана или уже завершена', 403)
       const peer = g.friend === uid
-      assertIndependentReviewer(g,uid)
+      assertAssignedReviewer(g,uid)
       if (b.decision === 'yes') {
         const comment =
           typeof b.comment === 'string' && b.comment.trim()
@@ -1637,7 +1650,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
         )
         change('Подтверждено', comment || undefined)
         notify(s, g.owner, 'Результат подтверждён · ' + g.title + (comment ? ' · ' + comment : ''), g)
-      } else if (peer && b.decision === 'doubt') {
+      } else if (peer && b.decision === 'doubt' && g.commitmentMode!=='financial') {
         const why = reason()
         fallback(s, g, 'Есть сомнение. ' + why, t)
         event('review_doubtful', g)
@@ -1645,7 +1658,7 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
         g.requested = true
         change('Нужно уточнение', reason())
         notify(s, g.owner, 'Нужно уточнение. ' + reason(), g)
-      } else if (!peer && b.decision === 'no') {
+      } else if ((!peer || g.commitmentMode==='financial') && b.decision === 'no') {
         g.status = 'failed'
         g.reason = reason()
         g.failedAt = t
@@ -1662,20 +1675,37 @@ function performCore(s: Store, u: Account, space: string, raw: unknown, t: numbe
     case 'appeal':
       own()
       check(
-        g.status === 'failed' && !g.appeal && t < g.failedAt! + 2 * day,
+        g.status === 'failed' && !g.resolved && !g.appeal && (t < g.failedAt! + 2 * day || (g.commitmentMode==='financial' && g.outcome==='rejected')),
         'Апелляция уже подана или срок истёк',
       )
       g.appeal = submission(space, uid, b.report, t, g, true)
       g.status = 'appeal'
       change('Апелляция подана')
+      if(g.commitmentMode==='financial' && g.friend) systemNotify(s,g.friend,'Друг оспорил результат',g,false,t,uid)
       event('appeal_opened', g)
+      return
+    case 'acceptPledgeFailure':
+      own()
+      check(g.commitmentMode==='financial' && !g.resolved && (g.status==='appeal' || (g.status==='failed' && g.outcome==='rejected')))
+      check(b.accept===true && g.friend && !isBlockedBetween(uid,g.friend),'Подтвердите условия')
+      g.status='failed'
+      g.resolved=t
+      change('Автор согласился с результатом')
+      return
+    case 'waivePledge':
+      check(g.commitmentMode==='financial' && g.friend===uid && g.status==='appeal' && !u.blocked && !isBlockedBetween(uid,g.owner))
+      if(g.submissions.some(r=>r.at<=g.due)) confirm('peer')
+      else g.status='void'
+      change('Спор закрыт без перевода')
+      systemNotify(s,g.owner,'Спор закрыт без перевода',g,false,t)
       return
     case 'resolve':
     case 'void':
     case 'fraud': {
       admin()
+      check(g.commitmentMode!=='financial','Проверить может только назначенный друг',403)
       check(uid !== g.owner)
-      assertIndependentReviewer(g,uid)
+      assertAssignedReviewer(g,uid)
       const why = reason()
       if (action === 'resolve') {
         check(g.status === 'appeal')

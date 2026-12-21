@@ -13,10 +13,10 @@ const dir = mkdtempSync(join(tmpdir(), 'ant-pledge-test-'))
 process.env.ANT_DATA = dir
 process.env.ANT_FLAGS = 'all'
 const { db, empty, seal, sha, id } = await import('../server/db.ts')
-const { perform, view } = await import('../server/domain.ts')
+const { perform, view, tick } = await import('../server/domain.ts')
 const { setFeatureFlag, isFeatureEnabled } = await import('../server/flags.ts')
 const { requestFriend, respondFriend } = await import('../server/social.ts')
-const { getPledgeRowByGoal, syncPledges, canAccessReceipt, assertIndependentReviewer, pledgeMetrics } =
+const { getPledgeRowByGoal, syncPledges, canAccessReceipt, assertAssignedReviewer, pledgeMetrics } =
   await import('../server/pledges.ts')
 after(() => {
   db.close()
@@ -57,6 +57,7 @@ function setup() {
     amountKzt: 1000,
     beneficiaryKind: 'friend',
     recipientUserId: recipient.id,
+    reviewerId: recipient.id,
     accepted: true,
   }
   const activate = (p: unknown = pledge, at = start) =>
@@ -94,7 +95,7 @@ test('migration is present and financial feature defaults OFF with ANT_FLAGS=all
   assert.throws(() => x.activate(), /недоступна/)
   setFeatureFlag('ff_pledge_p2p', true)
 })
-test('amount, recipient, agreement, reviewer independence and cross-space gates', () => {
+test('amount, recipient, agreement, reviewer assignment and cross-space gates', () => {
   const x = setup()
   for (const amountKzt of [0, 99, 100.5, 20001, -100])
     assert.throws(() => x.activate({ ...x.pledge, amountKzt }))
@@ -113,8 +114,9 @@ test('amount, recipient, agreement, reviewer independence and cross-space gates'
   const gid = x.activate(),
     g = x.s.goals.find((g) => g.id === gid)!
   assert.equal(g.commitmentMode, 'financial')
-  assert.equal(g.verificationMethod, 'admin')
-  assert.throws(() => assertIndependentReviewer(g, x.recipient.id))
+  assert.equal(g.verificationMethod, 'friend')
+  assert.doesNotThrow(() => assertAssignedReviewer(g, x.recipient.id))
+  assert.throws(() => assertAssignedReviewer(g, x.outsider.id))
   assert.throws(() =>
     perform(x.s, x.owner, 'live', { action: 'selfVerify', id: gid, version: g.version }, start + 100),
   )
@@ -187,7 +189,7 @@ test('appeal gate, owner-only upload, private receipt, recipient-only decision, 
   assert.equal(row.status, 'receipt_submitted')
   assert.ok(canAccessReceipt(row, x.owner))
   assert.ok(canAccessReceipt(row, x.recipient))
-  assert.ok(canAccessReceipt(row, x.admin))
+  assert.ok(!canAccessReceipt(row, x.admin))
   assert.equal(canAccessReceipt(row, x.outsider), false)
   assert.equal(
     view(x.s, x.recipient, undefined, failedAt + 2 * day + 2).pledgeReviews?.[0]?.receiptFileId,
@@ -247,7 +249,8 @@ test('charity receipts require admin confirmation', () => {
   const gid = x.activate({
     amountKzt: 900,
     beneficiaryKind: 'charity',
-    charityKey: 'Synthetic charity',
+    charityKey: 'dara',
+    reviewerId: x.recipient.id,
     accepted: true,
   })
   const g = x.s.goals.find((g) => g.id === gid)!
@@ -372,6 +375,7 @@ test('HTTP end-to-end: uploaded receipt is private, not public proof, and confir
         amountKzt: 500,
         beneficiaryKind: 'friend',
         recipientUserId: recipient.id,
+        reviewerId: recipient.id,
         accepted: true,
       },
     })
@@ -431,4 +435,61 @@ test('HTTP end-to-end: uploaded receipt is private, not public proof, and confir
     await once(proc, 'exit')
     rmSync(httpDir, { recursive: true, force: true })
   }
+})
+function peerCase() {
+  const x = setup()
+  assert.throws(() => x.activate({ ...x.pledge, reviewerId: x.outsider.id }))
+  assert.throws(() =>
+    x.activate({
+      ...x.pledge,
+      beneficiaryKind: 'charity',
+      recipientUserId: undefined,
+      charityKey: 'https://invalid.example',
+    }),
+  )
+  const id = x.activate(),
+    g = x.s.goals.find((a) => a.id === id)!
+  const act = (user: Account, action: string, offset: number, extra = {}) =>
+    perform(x.s, user, 'live', { action, id, version: g.version, ...extra }, start + offset)
+  const report = { text: 'A complete and timely result', links: [], files: [] }
+  act(x.owner, 'submit', 1000, { report })
+  assert.throws(() => act(x.admin, 'review', 2000, { decision: 'yes' }))
+  assert.throws(() => act(x.outsider, 'review', 2000, { decision: 'yes' }))
+  return { ...x, id, g, act, report }
+}
+test('peer rejection cannot trigger a transfer without consent, including after 48h', () => {
+  const x = peerCase()
+  x.act(x.recipient, 'review', 3000, { decision: 'no', reason: 'Insufficient proof' })
+  syncPledges(x.s, start + 3 * day)
+  assert.equal(getPledgeRowByGoal(x.id)?.status, 'awaiting_appeal')
+  assert.throws(() => x.activate(x.pledge, start + 3 * day))
+  x.act(x.owner, 'appeal', 3 * day + 1, { report: x.report })
+  assert.equal(
+    view(x.s, x.recipient, undefined, start + 3 * day + 2).reviews.find((g) => g.id === x.id)?.appeal
+      ?.text,
+    x.report.text,
+  )
+  assert.throws(() => x.act(x.admin, 'resolve', 3 * day + 3, { decision: 'no', reason: 'No proof' }))
+  assert.throws(() => x.act(x.owner, 'waivePledge', 3 * day + 4))
+  x.act(x.recipient, 'waivePledge', 3 * day + 5)
+  assert.equal(x.g.status, 'confirmed')
+  assert.equal(getPledgeRowByGoal(x.id)?.status, 'released')
+})
+test('only owner can agree to settlement after rejection', () => {
+  const x = peerCase()
+  x.act(x.recipient, 'review', 3000, { decision: 'no', reason: 'Insufficient proof' })
+  assert.throws(() => x.act(x.recipient, 'acceptPledgeFailure', 4000, { accept: true }))
+  assert.throws(() => x.act(x.owner, 'acceptPledgeFailure', 4000))
+  x.act(x.owner, 'acceptPledgeFailure', 5000, { accept: true })
+  assert.equal(getPledgeRowByGoal(x.id)?.status, 'due')
+  assert.throws(() => x.act(x.owner, 'appeal', 6000, { report: x.report }))
+})
+test('no transfer on peer approval or reviewer timeout', () => {
+  const x = peerCase()
+  x.act(x.recipient, 'review', 3000, { decision: 'yes' })
+  assert.equal(getPledgeRowByGoal(x.id)?.status, 'released')
+  const z = peerCase()
+  tick(z.s, start + day + 2000)
+  assert.equal(z.g.status, 'void')
+  assert.equal(getPledgeRowByGoal(z.id)?.status, 'cancelled')
 })

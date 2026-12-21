@@ -607,7 +607,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
     if (repeat) previousRepeat.current = repeat
     patch({ repeat, ...(repeat ? { pledge: undefined } : {}), ...(!repeat && !validDue(x.due, now) ? { due: blank().due } : {}) })
   }
-  const reviewer = reviewers[x.mode]
+  const reviewer = reviewers[x.pledge?'social':x.mode]
   const proof = evidence[x.proof]
   useEffect(() => {
     const resuming = sessionStorage.getItem('resume') === d.me.id
@@ -731,7 +731,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
       {
         action: 'activate',
         ...(pledge ? { pledge: { ...pledge, accepted: agreed } } : {}),
-        terms: { ...baseTerms, title: x.title.trim(), result: x.result.trim() },
+        terms: { ...baseTerms,mode:pledge?'social':x.mode, title: x.title.trim(), result: x.result.trim() },
         accept: agreed,
       },
       tr('Обязательство начато'),
@@ -927,13 +927,13 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                     )}
                   </>
                 )}
-                <div className="taskLine">
+                {!x.pledge && <div className="taskLine">
                   <span>{tr('Проверит')}</span>
                   <Chip label={tr('Проверит')} icon={reviewer.icon} onClick={() => openMenu('mode')}>
                     {tr(reviewer.label)}
                   </Chip>
-                </div>
-                {x.mode === 'social' && <p className="taskHint">{tr(reviewer.detail)}</p>}
+                </div>}
+                {!x.pledge && x.mode === 'social' && <p className="taskHint">{tr(reviewer.detail)}</p>}
                 {!d.me.demo && d.features?.ff_pledge_p2p && !x.repeat && (
                   <PledgeComposerSection d={d} value={x.pledge} attempted={attempted} onChange={pledge=>patch({pledge})}/>
                 )}
@@ -1062,7 +1062,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                   )}
                 </p>
                 <p>
-                  {x.mode === 'social'
+                  {x.pledge ? tr('Если друг не проверит отчёт за сутки, перевод не потребуется.') : x.mode === 'social'
                     ? tr(
                         'Пригласите и подтвердите друга до первого отчёта, в течение суток и до исходного срока. Если друг не назначен, сомневается или не ответил за сутки, проверит администратор.',
                       )

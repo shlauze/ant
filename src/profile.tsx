@@ -88,6 +88,7 @@ export function Profile({
           </small>
         </div>
       </div>
+      {!!d.pledgeSummary?.pending.length && <section className="stack"><b>{tr('Ожидают расчёта')}</b>{d.pledgeSummary.pending.map(p=><button className="row lined" key={p.goalId} onClick={()=>open('detail',p.goalId)}>{p.amountKzt} ₸ → {p.recipientName}</button>)}</section>}
       <LanguagePicker />
       <details>
         <summary>{tr('Аватар профиля')}</summary>

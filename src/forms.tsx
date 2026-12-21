@@ -72,7 +72,7 @@ export function Policy() {
         </p>
         <p>
           {tr(
-            'Не передавайте чужие персональные данные и конфиденциальные документы. По внешним ссылкам действуют правила сторонних сайтов. На апелляцию есть 48 часов. Её рассматривает администратор пилота, в том числе по своим решениям.',
+            'Не передавайте чужие персональные данные и конфиденциальные документы. По внешним ссылкам действуют правила сторонних сайтов. При пропуске срока на апелляцию есть 48 часов. Цели с ценой слова проверяет выбранный друг.',
           )}
         </p>
         <p>
@@ -581,6 +581,8 @@ export function Evidence({ r, zone, title }: { r: Submission; zone: string; titl
 }
 export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGoal; admin?: boolean }) {
   const { d, now, open, run } = props
+  const financial=g.commitmentMode==='financial'
+  const [agreeLoss,setAgreeLoss]=useState(false)
   const tickNow = useClock(g.status === 'active')
   const currentNow = g.status === 'active' ? tickNow : now
   const [confirm, ask] = useState(''),
@@ -637,7 +639,7 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
           tr('Результат попадёт в статистику. Следующие повторы сохранятся.'),
         ]
       : [tr('Отменить обязательство?'), tr('Оно останется в истории и повлияет на статистику.')],
-    decline: [tr('Передать администратору?'), tr('Назначить другого друга уже не получится.')],
+    decline: financial?[tr('Отказаться от проверки?'),tr('Перевод не потребуется')]:[tr('Передать администратору?'), tr('Назначить другого друга уже не получится.')],
     renew: [tr('Заменить приглашение?'), tr('Старая ссылка перестанет работать.')],
     void: [tr('Аннулировать из-за сбоя?'), tr('Обязательство будет исключено из статистики.')],
     fraud: [tr('Подтвердить нарушение?'), tr('У автора будет 48 часов на апелляцию.')],
@@ -821,7 +823,12 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
             {tr('Подтвердить выполнение')}
           </button>
         )}
-      {own && g.status === 'failed' && !g.appeal && now < g.failedAt! + day * 2 && (
+      {financial && peer && g.status==='appeal' && <button className="primary wide" onClick={()=>act('waivePledge')}>{tr('Принять апелляцию без перевода')}</button>}
+      {financial && own && !g.resolved && (g.status==='appeal'||(g.status==='failed'&&g.outcome==='rejected'))&&<section className="stack">
+        <p>{tr('Пока идёт спор, переводить деньги не нужно.')}</p>
+        <label className="check"><input type="checkbox" checked={agreeLoss} onChange={e=>setAgreeLoss(e.target.checked)}/>{tr('Я согласен с невыполнением и суммой перевода')}</label>
+        <button className="secondary wide" disabled={!agreeLoss} onClick={()=>act('acceptPledgeFailure',{accept:true})}>{tr('Перейти к расчёту')}</button></section>}
+      {own && g.status === 'failed' && !g.resolved && !g.appeal && (now < g.failedAt! + day * 2 || (financial&&g.outcome==='rejected')) && (
         <button className="secondary wide" onClick={() => open('appeal', g.id)}>
           {tr('Обжаловать до')} {fmt(g.failedAt! + day * 2, g.zone)}
         </button>
@@ -864,8 +871,8 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
         </button>
       )}
       {!own &&
-        ((g.status === 'submitted' && (peer || (!g.friend && admin))) ||
-          (g.status === 'appeal' && admin)) && (
+        ((g.status === 'submitted' && (peer || (!financial && !g.friend && admin))) ||
+          (g.status === 'appeal' && !financial && admin)) && (
           <>
             <label>
               {tr('Комментарий или обоснование')}
@@ -891,8 +898,8 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
                 {tr('Подтвердить результат')}
               </button>
             )}
-            <button className="secondary" onClick={() => review(peer ? 'doubt' : 'no')}>
-              {peer
+            <button className="secondary" onClick={() => review(peer && !financial ? 'doubt' : 'no')}>
+              {peer && !financial
                 ? tr('Есть сомнение')
                 : g.status === 'appeal'
                   ? tr('Оставить решение')
@@ -910,17 +917,17 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
             )}
           </>
         )}
-      {peer && active && (
+      {peer && active && g.status!=='appeal' && (
         <button className="textBtn" onClick={() => askCmd('decline')}>
           {tr('Отказаться от проверки')}
         </button>
       )}
-      {admin && !own && g.status !== 'void' && g.status !== 'appeal' && (
+      {!financial && admin && !own && g.status !== 'void' && g.status !== 'appeal' && (
         <button className="textBtn" onClick={() => askCmd('void')}>
           {tr('Аннулировать из-за сбоя')}
         </button>
       )}
-      {admin && !own && g.status === 'confirmed' && !g.purged && (
+      {!financial && admin && !own && g.status === 'confirmed' && !g.purged && (
         <button className="textBtn danger" onClick={() => askCmd('fraud')}>
           {tr('Зафиксировать нарушение')}
         </button>
@@ -928,7 +935,7 @@ export function Detail({ props, g, admin = false }: { props: Props; g: VisibleGo
       <details>
         <summary>{tr('История и условия')}</summary>
         <p>
-          {tr(
+          {financial?tr('Если друг не проверит отчёт за сутки, перевод не потребуется.'):tr(
             'Одна пауза до отправки. Срок апелляции — 48 часов. Молчание друга передаёт проверку администратору через сутки.',
           )}
         </p>

@@ -55,6 +55,32 @@ try {
     .getByTestId('push-onboarding')
     .getByRole('button', { name: 'Не сейчас', exact: true })
     .click()
+  const peer = await browser.newContext()
+  const send = async (request, path, data) => {
+    const res = await request.post(url + '/api/' + path, {
+      headers: { 'x-ant': '1', 'idempotency-key': crypto.randomUUID() },
+      data,
+    })
+    assert.equal(res.status(), 200)
+  }
+  await send(peer.request, 'auth', {
+    action: 'register',
+    login: 'qa_peer',
+    name: 'Peer',
+    password: 'synthetic-password-123',
+    zone: 'Asia/Almaty',
+    preference: 'social',
+    obstacle: '',
+    accept: true,
+  })
+  const me = async (request) => (await (await request.get(url + '/api/state')).json()).me.id
+  await send(page.request, 'do', { action: 'friendRequest', user: await me(peer.request) })
+  await send(peer.request, 'do', {
+    action: 'friendRespond',
+    user: await me(page.request),
+    decision: 'accept',
+  })
+  await page.reload()
   await page.getByRole('button', { name: 'Новое обязательство', exact: true }).last().click()
   const box = page.getByTestId('pledge-composer')
   await box.waitFor()
@@ -62,7 +88,8 @@ try {
   await page.locator('#taskTitle').fill('Synthetic goal')
   await page.locator('#taskResult').fill('A measurable result')
   await box.getByLabel('Сумма в тенге').fill('99')
-  await box.getByLabel('Название благотворительной организации').fill('Synthetic charity')
+  await box.getByLabel('Получатель при невыполнении').selectOption('charity')
+  await box.getByLabel('Название благотворительной организации').selectOption('dara')
   await page.getByRole('button', { name: 'Продолжить', exact: true }).last().click()
   await box.getByText('Проверьте сумму и получателя цены слова').waitFor()
   await box.getByLabel('Сумма в тенге').fill('1000')

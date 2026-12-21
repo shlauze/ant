@@ -3,13 +3,20 @@
 `ff_pledge_p2p` is managed OFF by migration 006, including when `ANT_FLAGS=all`.
 The feature records a voluntary commitment in KZT, not a payment, deposit, bank hold,
 escrow or a financial balance. ANT never sends or receives money. The selected
-recipient is a mutual friend, a current party member, or a manually named charity.
+recipient is a mutual friend, a current party member, or a listed fund ([DARA](https://www.dara.kz/howtohelp/online-donation/) or [AYALA](https://www.ayala.kz/ru/we-help-1/)).
 The configured pilot range is 100–20,000 KZT in whole tenge. No recurring or
-group commitments, no self-review, no recipient-as-reviewer; the cancellation
+group commitments, no self-review, a mutual friend checks the goal and may also receive the transfer; the cancellation
 window is 15 minutes. The goal and receipt review are separate operations.
 
-When a goal succeeds, no transfer is needed. A failed goal is not payable before
-the appeal window ends or an appeal is resolved against the owner. After a final
+Free goals retain their existing verification options. Financial goals never
+fall back to admin review. If the reviewer declines or fails to respond within
+24 hours of the first report, the goal is voided without a transfer.
+Approval releases the pledge. A missed deadline has a 48-hour appeal window.
+Rejection of a timely report requires explicit agreement by the owner before
+settlement, even after 48 hours. A disputed result stays on hold until the
+owner accepts failure or the friend grants the appeal. An accepted appeal
+without timely proof voids the goal. There is no automatic dispute settlement.
+ After a final
 failure, the owner may make an external transfer voluntarily and submit an image
 or PDF receipt after hiding unnecessary banking data. The assigned recipient
 (or an administrator for a charity) manually confirms or rejects the receipt.
@@ -20,7 +27,7 @@ commitments prevent new financial commitments.
 
 Storage: versioned `goal_pledges`, lifecycle `pledge_ledger`, existing encrypted
 SQLite file storage; receipt access is limited to its owner, authorized recipient,
-and staff. Rejected/cancelled receipts are deleted. Confirmed receipt contents
+and staff only for charity receipts. Rejected/cancelled receipts are deleted. Confirmed receipt contents
 expire after 30 days, with a one-way digest retained to prevent exact replay.
 Deleting either participant removes identifying pledge records and attached
 receipt files; ANT has no funds to refund. Encrypted backups retain prior
