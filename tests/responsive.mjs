@@ -122,11 +122,22 @@ try {
           await page.locator('.hero').waitFor()
           await page.evaluate(() => document.fonts.ready)
           await check('home')
+          await page.getByRole('button', { name: /Тарифы и возможности/ }).click()
+          const plans = page.getByTestId('plans')
+          await plans.locator('.tierPrice').waitFor()
+          for (const plan of ['Pro', 'Party', 'Free']) {
+            await plans.getByRole('button', { name: plan, exact: true }).click()
+            await plans.locator('.planName').filter({ hasText: 'ANT ' + plan }).waitFor()
+            await check('plan-' + plan)
+          }
+          await close()
           await nav(1, 1).click()
           await page.getByRole('searchbox').waitFor()
           await check('goals')
           await page.locator('.list > button').first().click()
-          await page.locator('dialog[open] .sheetBody').waitFor()
+          // The sheet shell also exists during lazy loading. Wait for the actual
+          // goal before measuring or clicking the close button on a moving sheet.
+          await page.locator('dialog[open] .sheetBody').getByText('История и условия', { exact: true }).waitFor()
           await check('goal-detail')
           await close()
           await nav(2, 3).click()

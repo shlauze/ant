@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -117,6 +117,48 @@ try {
   await button(sheet, 'Подтвердить').click()
   await button(sheet, /Оставить заявку/).waitFor()
   assert.equal((await state()).access.request, undefined)
+  // Exercise the manual queue using two different local accounts. There is
+  // no payment provider. The temporary store is removed in the finally block.
+  const buyer = await browser.newContext()
+  const send = async (path, data) => {
+    const res = await buyer.request.post(url + '/api/' + path, {
+      headers: { 'x-ant': '1', 'idempotency-key': crypto.randomUUID() },
+      data,
+    })
+    assert.equal(res.status(), 200)
+  }
+  await send('auth', {
+    action: 'register',
+    login: 'sample_buyer',
+    name: 'Synthetic Buyer',
+    password: crypto.randomUUID(),
+    zone: 'Asia/Almaty',
+    preference: 'social',
+    obstacle: '',
+    accept: true,
+  })
+  await send('do', { action: 'requestPlan', plan: 'party', price: 2490, accept: true })
+  execFileSync(process.execPath, ['server/admin.ts', 'qa_plans_ui'], { env })
+  await page.goto(url + '/')
+  await button(page, /^Профиль ·/).click()
+  await button(modal, 'Управление пилотом').click()
+  await button(page, 'Подписки').click()
+  const panel = page.getByTestId('plan-admin')
+  const mrr = panel.locator('.planStats').first().locator('div').first().locator('b')
+  await panel.getByText(/@sample_buyer/).waitFor()
+  assert.match(await mrr.innerText(), /^0\s*₸$/)
+  assert.match(await panel.innerText(), /495\s*000\s*₸/)
+  assert.match(await panel.innerText(), /5\s*940\s*000\s*₸/)
+  const activate = button(panel, 'Активировать на месяц')
+  assert.ok(await activate.isDisabled())
+  await panel.getByRole('checkbox').check()
+  await activate.click()
+  await activate.waitFor({ state: 'detached' })
+  assert.match(await mrr.innerText(), /^2\s*490\s*₸$/)
+  const paid = await buyer.request.get(url + '/api/state').then((r) => r.json())
+  assert.equal(paid.access.plan, 'party')
+  assert.equal(paid.access.kind, 'paid')
+  await buyer.close()
   assert.deepEqual(errors, [])
   console.log('ANT Free, Pro, Party, trial, local advice, word checks and request cancellation passed')
 } finally {
