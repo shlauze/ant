@@ -746,6 +746,7 @@ export type Data = {
     partyId?: string
   }
   botName?: string
+  telegramBot?: string
   googleClientId?: string
   pushVapidPublicKey?: string
   now: number

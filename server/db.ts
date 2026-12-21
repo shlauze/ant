@@ -105,6 +105,9 @@ interface Job {
   priority?: NotificationPriority
 }
 export interface Store {
+  telegramCodes?: import('./telegram-links.ts').ChatLink[]
+  telegramChats?: Record<string,string>
+  telegramTestAt?: Record<string,number>
   // Stored inside the existing encrypted, transactionally updated space.
   memberships?: Record<string,import('./membership.ts').Membership>
   users: Account[]
