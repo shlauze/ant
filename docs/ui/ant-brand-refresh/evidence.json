@@ -7,11 +7,11 @@
   ],
   "accessibility": {
     "status": "pass",
-    "evidence": "Chromium and Firefox: axe WCAG 2 A/AA, 2.1 AA, 2.2 AA on both themes at 3 widths; editor, empty screens, milestone. Keyboard dialog close restores visible focus. All brand SVGs decorative, non-focusable and inherit text color. Existing qa checks touch targets and dark/light dialogs."
+    "evidence": "Chromium, Firefox and WebKit: axe WCAG 2 A/AA, 2.1 AA, 2.2 AA on both themes at 3 widths; editor, empty screens, milestone. Keyboard dialog close restores visible focus. All brand SVGs decorative, non-focusable and inherit text color. Existing qa checks touch targets and dark/light dialogs."
   },
   "responsive": {
     "status": "pass",
-    "evidence": "Chromium responsive suite: 19 profiles, 280–2560 CSS px. Brand suite Chromium/Firefox: 1440x900, 390x844, 320x640 with no horizontal overflow. Existing device, composer and language suites passed."
+    "evidence": "Chromium/Firefox local and WebKit CI responsive suites: 19 profiles, 280–2560 CSS px. Brand suite Chromium/Firefox/WebKit: 1440x900, 390x844, 320x640 with no horizontal overflow. Existing device, composer and language suites passed."
   },
   "contentStates": {
     "loading": {

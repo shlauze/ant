@@ -24,7 +24,11 @@ try {
     mkdirSync(output, { recursive: true })
     try {
       for (const theme of ['dark', 'light']) {
-        const page = await browser.newPage({ locale: 'ru-RU', reducedMotion: 'reduce', bypassCSP: true })
+        // Fixture routes must reach Playwright, including after reload in WebKit.
+        // A controlling PWA worker can otherwise serve requests outside page.route.
+        const page = await browser.newPage({
+          locale: 'ru-RU', reducedMotion: 'reduce', bypassCSP: true, serviceWorkers: 'block',
+        })
         const errors = []
         page.on('pageerror', (error) => errors.push(error.message))
         await page.addInitScript((value) => {
