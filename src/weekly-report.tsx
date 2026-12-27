@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Award, Check, Copy, Download, Flame, Sparkles, TrendingUp, Users } from 'lucide-react'
+import { Award, Check, Copy, Download, Sparkles, TrendingUp } from 'lucide-react'
+import { AntStreak as Flame, AntParty as Users } from './ant-icons'
 import type { WeeklyFailureReason, WeeklyReportView } from '../shared'
 import { type Props } from './ui'
 import { tr } from './language'

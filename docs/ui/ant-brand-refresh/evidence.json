@@ -1,0 +1,83 @@
+{
+  "contract": "ANT application and /about: see ../ant-brand-refresh.md and designContract below. Preserve the existing workflow, layout, semantics and light theme; use supplied 1.7px outlines and 96px metal illustrations.",
+  "targetViewports": [
+    "1440x900",
+    "390x844",
+    "320x640"
+  ],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "Chromium and Firefox: axe WCAG 2 A/AA, 2.1 AA, 2.2 AA on both themes at 3 widths; editor, empty screens, milestone. Keyboard dialog close restores visible focus. All brand SVGs decorative, non-focusable and inherit text color. Existing qa checks touch targets and dark/light dialogs."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Chromium responsive suite: 19 profiles, 280–2560 CSS px. Brand suite Chromium/Firefox: 1440x900, 390x844, 320x640 with no horizontal overflow. Existing device, composer and language suites passed."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "pass",
+      "evidence": "tests/qa.mjs delays initial state; labelled loading indicator captured in loading.png."
+    },
+    "empty": {
+      "status": "pass",
+      "evidence": "tests/brand-icons.mjs: empty search, no goals and no party; focus/promise metal assets load at 96px, visible next-action labels retained."
+    },
+    "error": {
+      "status": "pass",
+      "evidence": "tests/flow.mjs: wrong password exposes specific error, corrected password signs in; tests/composer.mjs validates editor errors. See error.png."
+    },
+    "partial": {
+      "status": "pass",
+      "evidence": "tests/flow.mjs: network loss retains loaded data and shows recovery control. See partial.png."
+    },
+    "success": {
+      "status": "pass",
+      "evidence": "tests/flow.mjs confirms sign-in/report/review flows. Brand suite renders 7-day milestone with 96px trophy and continuation control using isolated fixture."
+    },
+    "permission": {
+      "status": "pass",
+      "evidence": "tests/flow.mjs exercises expired invitation and access denied; visible explanation and close path. See permission.png."
+    }
+  },
+  "renderedEvidence": [
+    {
+      "viewport": "1440x900",
+      "artifact": "home-desktop.png",
+      "observation": "Desktop primary hierarchy preserved; brand navigation, wallet, calendar and metric icons align; original hero artwork retained."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "home-mobile.png",
+      "observation": "Compact labels and fixed mobile navigation fit; lime add button uses ink stroke."
+    },
+    {
+      "viewport": "320x640",
+      "artifact": "home-small.png",
+      "observation": "Small phone layout fits without horizontal overflow."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "composer-light.png",
+      "observation": "Light editor maintains readable green selected state, long text wrapping and primary action."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "empty-goals.png",
+      "observation": "Original metallic focus artwork at 96px with explanation and search recovery."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "milestone.png",
+      "observation": "Original metallic trophy at 96px, visible focus and continuation button."
+    }
+  ],
+  "designContract": {
+    "surface": "ANT application: home, goals, party, statistics, composer, profile, notifications, pledge, milestone. Existing /about palette.",
+    "job": "Track commitments and deadlines; create or report a result without losing context.",
+    "primaryAction": "New commitment / submit report",
+    "hierarchy": "Existing focus goal, metrics, deadline and party order retained.",
+    "direction": "Hybrid: industrial outlines for controls; liquid-metal illustrations at >=96 px for empty/success states. Existing graphite surfaces and light alternative; supplied lime #C6FF00 and ink #0A0A0A.",
+    "reference": "ANT_Icon_Preview.svg matches the ZIP preview byte-for-byte. 36 UI / 6 metal assets in manifest; 27 UI / 3 metal assets integrated.",
+    "constraints": "No server, API, business rules, data, dependency or production changes. Preserve accessible names, keyboard focus, reduced motion, RU/EN/KZ and responsive layout."
+  }
+}

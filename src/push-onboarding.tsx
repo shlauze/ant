@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Bell, CheckCircle2, Clock3, Smartphone, Users, Share, PlusSquare, Settings } from 'lucide-react'
+import { Smartphone, PlusSquare } from 'lucide-react'
+import {
+  AntBell as Bell,
+  AntCompleted as CheckCircle2,
+  AntDeadline as Clock3,
+  AntParty as Users,
+  AntShare as Share,
+  AntSettings as Settings,
+} from './ant-icons'
 import { android, ios, installable, isTelegram, tg } from './api'
 import { tr, useLanguage } from './language'
 import {

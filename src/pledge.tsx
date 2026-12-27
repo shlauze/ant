@@ -1,5 +1,10 @@
 import { useState } from 'react'
-import { CheckCircle2, FileText, ShieldCheck, Wallet } from 'lucide-react'
+import {
+  AntCompleted as CheckCircle2,
+  AntDocument as FileText,
+  AntShield as ShieldCheck,
+  AntWallet as Wallet,
+} from './ant-icons'
 import {
   pledgeFunds,
   PLEDGE_MAX_KZT,

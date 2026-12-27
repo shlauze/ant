@@ -1,5 +1,11 @@
 import { Suspense, lazy, useState, type FormEvent } from 'react'
-import { ArrowUpRight, Award, Check, Copy, Flame, Plus, Send, Snowflake, Trophy } from 'lucide-react'
+import { Award, Check, Copy, Send, Snowflake } from 'lucide-react'
+import {
+  AntArrowUpRight as ArrowUpRight,
+  AntStreak as Flame,
+  AntAdd as Plus,
+  AntTrophy as Trophy,
+} from './ant-icons'
 import {
   categories,
   CHALLENGE_DURATIONS,

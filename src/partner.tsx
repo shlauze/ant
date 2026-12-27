@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Check, Copy, Link2, ShieldCheck, UserCheck, UserMinus, X } from 'lucide-react'
+import { Check, Copy, Link2, UserMinus, X } from 'lucide-react'
+import { AntShield as ShieldCheck, AntVerifyFriend as UserCheck } from './ant-icons'
 import { Avatar, GoalLine, type Props } from './ui'
 import { tr } from './language'
 

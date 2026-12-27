@@ -3,22 +3,17 @@ import './plans.css'
 import { tr, systemText, localizedDemo, ensureLanguage } from './language'
 import { lazy, Suspense, useMemo, useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ChevronDown, X, Download, Smartphone, Check, RefreshCw } from 'lucide-react'
 import {
-  Bell,
-  ChevronDown,
-  ChartNoAxesColumn,
-  House,
-  Users,
-  Flag,
-  Plus,
-  X,
-  Download,
-  Smartphone,
-  ArrowUpRight,
-  Check,
-  RefreshCw,
-  ChevronRight,
-} from 'lucide-react'
+  AntBell as Bell,
+  AntProgress as ChartNoAxesColumn,
+  AntHome as House,
+  AntParty as Users,
+  AntGoals as Flag,
+  AntAdd as Plus,
+  AntArrowUpRight as ArrowUpRight,
+  AntChevronRight as ChevronRight,
+} from './ant-icons'
 import { type Data, type VisibleGoal } from '../shared'
 import {
   api,

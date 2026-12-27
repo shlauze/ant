@@ -1,5 +1,11 @@
 import { useState } from 'react'
-import { Check, Users, ArrowUpRight, Orbit, Flag, Clock3 } from 'lucide-react'
+import { Check, Orbit } from 'lucide-react'
+import {
+  AntParty as Users,
+  AntArrowUpRight as ArrowUpRight,
+  AntGoals as Flag,
+  AntDeadline as Clock3,
+} from './ant-icons'
 import { PLAN_PRICES, TRIAL_DAYS, type Plan, type Upgrade } from '../shared'
 import { locale, tr } from './language'
 import { formatKzt } from './pledge'

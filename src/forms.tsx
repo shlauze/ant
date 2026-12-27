@@ -3,22 +3,15 @@ import { PledgeDetailCard } from './pledge'
 import { tr, systemText, useLanguage } from './language'
 import { scheduleLabel } from './language'
 import { useState, useEffect, useMemo, type FormEvent } from 'react'
+import { Repeat2, Check, Copy, Send, Trash2, Download, Eye, EyeOff } from 'lucide-react'
 import {
-  ArrowUpRight,
-  Repeat2,
-  Check,
-  Copy,
-  FileText,
-  Send,
-  Plus,
-  Paperclip,
-  Trash2,
-  Share2,
-  Download,
-  Eye,
-  EyeOff,
-  ShieldCheck,
-} from 'lucide-react'
+  AntArrowUpRight as ArrowUpRight,
+  AntDocument as FileText,
+  AntAdd as Plus,
+  AntAttachment as Paperclip,
+  AntShare as Share2,
+  AntShield as ShieldCheck,
+} from './ant-icons'
 import { pickMotivationalPhrase } from './push'
 import {
   day,

@@ -1,3 +1,11 @@
+import {
+  type IconComponent,
+  AntDocument,
+  AntTarget,
+  AntActivity,
+  AntHome,
+  AntReview,
+} from './ant-icons'
 import { tr, calendarText } from './language'
 import './create.css'
 import {
@@ -13,29 +21,29 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUpRight,
-  CalendarDays,
   Camera,
   Check,
   ChevronDown,
-  Clock3,
-  FileText,
   FileType,
   Link2,
-  LockKeyhole,
   Pencil,
   RotateCcw,
   CalendarCheck,
   Repeat2,
   Tag,
   Undo2,
-  UserRound,
-  Wallet,
-  Eye,
-  Users,
   X,
-  type LucideIcon,
 } from 'lucide-react'
+import {
+  AntArrowUpRight as ArrowUpRight,
+  AntCalendar as CalendarDays,
+  AntDeadline as Clock3,
+  AntDocument as FileText,
+  AntLock as LockKeyhole,
+  AntProfile as UserRound,
+  AntWallet as Wallet,
+  AntParty as Users,
+} from './ant-icons'
 import {
   day,
   hour,
@@ -89,7 +97,7 @@ const templates: Template[] = [
     proof: 'photo',
   },
 ]
-const evidence: Record<Proof, { icon: LucideIcon; hint: string; detail: string }> = {
+const evidence: Record<Proof, { icon: IconComponent; hint: string; detail: string }> = {
   photo: {
     icon: Camera,
     hint: 'Что должно быть видно на фото?',
@@ -136,96 +144,10 @@ function Illustration({ category }: { category: string }) {
     0,
     templates.findIndex((t) => t.category === category),
   )
+  const Icon = [AntDocument, AntTarget, AntActivity, AntHome][index] ?? AntTarget
   return (
     <span aria-hidden="true" className={'taskArt art' + index}>
-      <svg viewBox="0 0 28 28" fill="none" focusable="false">
-        {index === 0 ? (
-          <>
-            <path
-              d="M5 7.5A2.5 2.5 0 0 1 7.5 5H14v17H7.5A2.5 2.5 0 0 0 5 24.5V7.5Z"
-              stroke="currentColor"
-              strokeWidth="1.65"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M23 7.5A2.5 2.5 0 0 0 20.5 5H14v17h6.5a2.5 2.5 0 0 1 2.5 2.5V7.5Z"
-              stroke="currentColor"
-              strokeWidth="1.65"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M17.5 5v6.5l1.75-1.2L21 11.5V5"
-              stroke="var(--green)"
-              strokeWidth="1.65"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          </>
-        ) : index === 1 ? (
-          <>
-            <path
-              d="M14 4.5 23 9.5l-9 5-9-5 9-5Z"
-              stroke="currentColor"
-              strokeWidth="1.65"
-              strokeLinejoin="round"
-            />
-            <path
-              d="m5 14 9 5 9-5"
-              stroke="currentColor"
-              strokeOpacity="0.65"
-              strokeWidth="1.65"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="m5 18.5 9 5 9-5"
-              stroke="currentColor"
-              strokeOpacity="0.4"
-              strokeWidth="1.65"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="14" cy="9.5" r="2" fill="var(--green)" />
-          </>
-        ) : index === 2 ? (
-          <>
-            <circle
-              cx="14"
-              cy="14"
-              r="9.5"
-              stroke="currentColor"
-              strokeOpacity="0.38"
-              strokeWidth="1.65"
-            />
-            <path
-              d="M6.5 14.5h3.2l2.1-4.8 3 8.6 2-3.8h4.7"
-              stroke="currentColor"
-              strokeWidth="1.65"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="11.8" cy="9.7" r="1.9" fill="var(--green)" />
-          </>
-        ) : (
-          <>
-            <path
-              d="M5.5 13 14 5.5l8.5 7.5"
-              stroke="currentColor"
-              strokeWidth="1.65"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M8 11.5V22h12V11.5"
-              stroke="currentColor"
-              strokeWidth="1.65"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path d="M14 22v-5" stroke="var(--green)" strokeWidth="2.4" strokeLinecap="round" />
-          </>
-        )}
-      </svg>
+      <Icon />
     </span>
   )
 }
@@ -237,7 +159,7 @@ function Chip({
   onClick,
   kind = '',
 }: {
-  icon: LucideIcon
+  icon: IconComponent
   label: string
   children: ReactNode
   onClick: () => void
@@ -1117,7 +1039,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                 {x.autoWords === undefined && !d.me.demo && (d.team || privacyEnabled) && (
                   <details onToggle={revealDetails}>
                     <summary className="settingRow">
-                      <Eye size={18} aria-hidden />
+                      <AntReview size={18} aria-hidden />
                       <span>{tr('Видимость')}</span>
                       <strong>
                         {x.shared
@@ -1240,7 +1162,7 @@ export function Create({ props, base, close, sign, busy, error, clearError }: Co
                 </div>
                 {privacyEnabled && (
                   <div>
-                    <Eye />
+                    <AntReview />
                     {tr('Видимость')}
                     <b>{visibilityLabel}</b>
                   </div>

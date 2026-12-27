@@ -1,5 +1,7 @@
+import { AntArt } from './ant-art'
 import { useState } from 'react'
-import { Flame, Snowflake, Sparkles, Trophy } from 'lucide-react'
+import { Snowflake, Sparkles } from 'lucide-react'
+import { AntStreak as Flame } from './ant-icons'
 import { STREAK_MILESTONES } from '../shared'
 import { Sheet, type Props } from './ui'
 import { tr } from './language'
@@ -90,7 +92,7 @@ export function MilestoneCelebration({ props }: { props: Props }) {
   return (
     <Sheet title={tr('Новая веха')} close={dismiss}>
       <div className="empty stack">
-        <Trophy className="accent" size={44} />
+        <AntArt name="victory" />
         <h3>
           {milestone} {tr('дней подряд')}!
         </h3>

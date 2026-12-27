@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Flag } from 'lucide-react'
+import { AntGoals as Flag } from './ant-icons'
 import { REACTION_CATALOG, type ContentReportReason, type ReactionTargetType } from '../shared'
 import { type Props } from './ui'
 import { tr } from './language'
