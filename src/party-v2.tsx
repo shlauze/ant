@@ -1,5 +1,11 @@
 import { lazy, Suspense, useState, type FormEvent } from 'react'
-import { ArrowUpRight, BellRing, Check, Copy, Plus, Send, Users } from 'lucide-react'
+import { Check, Copy, Send } from 'lucide-react'
+import {
+  AntArrowUpRight as ArrowUpRight,
+  AntBell as BellRing,
+  AntAdd as Plus,
+  AntParty as Users,
+} from './ant-icons'
 import {
   categories,
   day,

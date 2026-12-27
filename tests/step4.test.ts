@@ -458,7 +458,8 @@ test('Challenges: 7/14/21/30, шаблоны, ежедневный/накопи�
 
   // 3) Party team challenge + privacy-aware leaderboard + blocking + real streak per teammate
   perform(s, alice, 'test', { action: 'party', name: 'Бегуны' }, baseNow)
-  const partyCode = view(s, alice).team!.code!
+  const partyCode = view(s, alice, undefined, baseNow + 500).team?.code
+  assert.ok(partyCode, 'Party owner should see the active invitation')
   for (const m of [bob, carol, dave]) {
     perform(s, m, 'test', { action: 'enter', code: partyCode }, baseNow + 500)
   }

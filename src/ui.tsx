@@ -1,3 +1,5 @@
+import { AntArt } from './ant-art'
+import { AntParty, AntCommitment, AntCompleted, AntDeadline, AntStreak } from './ant-icons'
 import { nextActions, type NextAction } from './attention'
 import './attention.css'
 import { PledgeHomeBanner, formatKzt } from './pledge'
@@ -14,21 +16,16 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
+import { ArrowRight, ChevronLeft, X, ThumbsUp, Repeat2, CheckCheck } from 'lucide-react'
 import {
-  ArrowUpRight,
-  CalendarDays,
-  ChevronRight,
-  Flag,
-  Users,
-  Plus,
-  ArrowRight,
-  ChevronLeft,
-  X,
-  UserRoundPlus,
-  ThumbsUp,
-  Repeat2,
-  CheckCheck,
-} from 'lucide-react'
+  AntArrowUpRight as ArrowUpRight,
+  AntCalendar as CalendarDays,
+  AntChevronRight as ChevronRight,
+  AntGoals as Flag,
+  AntParty as Users,
+  AntAdd as Plus,
+  AntFriendAdd as UserRoundPlus,
+} from './ant-icons'
 import {
   dateKey,
   localTime,
@@ -224,57 +221,10 @@ export function Sheet({
   )
 }
 function EmptyMark({ variant = 'promise' }: { variant?: 'promise' | 'party' | 'goals' }) {
-  return (
-    <svg className="emptyMark" viewBox="0 0 56 56" fill="none" aria-hidden="true" focusable="false">
-      {variant === 'party' ? (
-        <>
-          <circle cx="22" cy="28" r="11" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.5" />
-          <circle cx="34" cy="28" r="11" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.5" />
-          <circle cx="28" cy="20" r="8.5" stroke="currentColor" strokeOpacity="0.85" strokeWidth="1.5" />
-          <circle cx="28" cy="20" r="2.5" fill="var(--green)" />
-        </>
-      ) : variant === 'goals' ? (
-        <>
-          <rect
-            x="9"
-            y="9"
-            width="38"
-            height="38"
-            rx="12"
-            stroke="currentColor"
-            strokeOpacity="0.28"
-            strokeWidth="1.5"
-          />
-          <circle cx="28" cy="28" r="11" stroke="currentColor" strokeOpacity="0.7" strokeWidth="1.5" />
-          <path
-            d="M28 13v6M28 37v6M13 28h6M37 28h6"
-            stroke="currentColor"
-            strokeOpacity="0.55"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-          <circle cx="28" cy="28" r="3" fill="var(--green)" />
-        </>
-      ) : (
-        <>
-          <path
-            d="M28 8 44 17v18L28 48 12 35V17L28 8Z"
-            stroke="currentColor"
-            strokeOpacity="0.32"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M28 15 38 21v12L28 39 18 33V21l10-6Z"
-            stroke="currentColor"
-            strokeOpacity="0.8"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <circle cx="28" cy="27" r="3" fill="var(--green)" />
-        </>
-      )}
-    </svg>
+  return variant === 'party' ? (
+    <AntParty className="emptyMark" size={56} />
+  ) : (
+    <AntArt name={variant === 'goals' ? 'focus' : 'promise'} />
   )
 }
 export function Empty({
@@ -471,6 +421,7 @@ export const Summary = memo(function Summary({
       dot: streak > 0,
     },
   ]
+  const metricIcons = { active: AntCommitment, done: AntCompleted, rate: AntDeadline, streak: AntStreak }
   const activeItem = items.find((x) => x.key === selectedKey) ?? items[2]
   useEffect(() => {
     const grid = gridRef.current
@@ -578,6 +529,7 @@ export const Summary = memo(function Summary({
       <div className="summary" ref={gridRef} role="group" aria-label={tr('Статистика')}>
         {items.map((item) => {
           const isSelected = selectedKey === item.key
+          const MetricIcon = metricIcons[item.key]
           return (
             <button
               key={item.key}
@@ -596,6 +548,7 @@ export const Summary = memo(function Summary({
               }}
             >
               <small>
+                <MetricIcon className="metricIcon" size={16} />
                 {item.dot && <span className="metricDot" aria-hidden="true" />}
                 {item.label}
               </small>

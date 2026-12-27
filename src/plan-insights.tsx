@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ArrowUpRight, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
+import { AntArrowUpRight as ArrowUpRight } from './ant-icons'
 import { tr } from './language'
 import type { Props } from './ui'
 import type { Performance } from '../shared'

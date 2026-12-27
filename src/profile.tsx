@@ -1,18 +1,14 @@
 import { tr, useLanguage } from './language'
 import { LanguagePicker } from './language'
 import { useEffect, useState } from 'react'
+import { Download, Link2, LogOut, RefreshCw, LogIn } from 'lucide-react'
 import {
-  Bell,
-  ChevronRight,
-  Download,
-  Link2,
-  LogOut,
-  RefreshCw,
-  Settings,
-  Shield,
-  UserRoundPlus,
-  LogIn,
-} from 'lucide-react'
+  AntBell as Bell,
+  AntChevronRight as ChevronRight,
+  AntSettings as Settings,
+  AntShield as Shield,
+  AntFriendAdd as UserRoundPlus,
+} from './ant-icons'
 import {
   DEFAULT_NOTIFICATION_PREFS,
   DEFAULT_PRIVACY,

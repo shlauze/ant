@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Send, CheckCircle2 } from 'lucide-react'
+import { Send } from 'lucide-react'
+import { AntCompleted as CheckCircle2 } from './ant-icons'
 import { tr } from './language'
 import type { Props } from './ui'
 
