@@ -172,7 +172,9 @@ test('Party v2: лимит 2–8 участников, MAX_ACTIVE_PARTIES_PER_US
   s.users = [...members]
 
   perform(s, members[0], 'test', { action: 'party', name: 'Восьмёрка' }, baseNow)
-  const code = view(s, members[0]).team!.code!
+  const code = view(s, members[0], undefined, baseNow).team?.code
+  assert.ok(code, 'Party owner should see the active invitation')
+  assert.equal(view(s, members[0], undefined, baseNow + 7 * day).team?.code, undefined)
   for (let i = 1; i <= 7; i++) {
     perform(s, members[i], 'test', { action: 'enter', code }, baseNow)
   }
@@ -248,7 +250,8 @@ test('Групповые обязательства: режимы individual (п
   const u = makeUsers(['M1', 'M2', 'M3', 'M4', 'M5'])
   s1.users = [...u]
   perform(s1, u[0], 'test', { action: 'party', name: 'Пятёрка' }, baseNow)
-  const pCode = view(s1, u[0]).team!.code!
+  const pCode = view(s1, u[0], undefined, baseNow).team?.code
+  assert.ok(pCode, 'Party owner should see the active invitation')
   for (let i = 1; i < 5; i++) perform(s1, u[i], 'test', { action: 'enter', code: pCode }, baseNow)
 
   const gcId1 = perform(
@@ -291,7 +294,8 @@ test('Групповые обязательства: режимы individual (п
   const v = makeUsers(['N1', 'N2', 'N3', 'N4'])
   s2.users = [...v]
   perform(s2, v[0], 'test', { action: 'party', name: 'Минимум 3' }, baseNow)
-  const vCode = view(s2, v[0]).team!.code!
+  const vCode = view(s2, v[0], undefined, baseNow).team?.code
+  assert.ok(vCode, 'Party owner should see the active invitation')
   for (let i = 1; i < 4; i++) perform(s2, v[i], 'test', { action: 'enter', code: vCode }, baseNow)
   const gcMinFail = perform(
     s2,
@@ -347,7 +351,8 @@ test('Групповые обязательства: режимы individual (п
   const w = makeUsers(['A1', 'A2', 'A3'])
   s3.users = [...w]
   perform(s3, w[0], 'test', { action: 'party', name: 'Строгая' }, baseNow)
-  const wCode = view(s3, w[0]).team!.code!
+  const wCode = view(s3, w[0], undefined, baseNow).team?.code
+  assert.ok(wCode, 'Party owner should see the active invitation')
   perform(s3, w[1], 'test', { action: 'enter', code: wCode }, baseNow)
   perform(s3, w[2], 'test', { action: 'enter', code: wCode }, baseNow)
   const gcStrictOk = perform(
@@ -379,7 +384,8 @@ test('Сценарии выхода из пати: до запуска, до/п�
   const u = makeUsers(['Owner', 'Early', 'Drop', 'Finisher'])
   s.users = [...u]
   perform(s, u[0], 'test', { action: 'party', name: 'Выходы' }, baseNow)
-  const code = view(s, u[0]).team!.code!
+  const code = view(s, u[0], undefined, baseNow).team?.code
+  assert.ok(code, 'Party owner should see the active invitation')
   perform(s, u[1], 'test', { action: 'enter', code }, baseNow)
   perform(s, u[2], 'test', { action: 'enter', code }, baseNow)
   perform(s, u[3], 'test', { action: 'enter', code }, baseNow)
@@ -439,7 +445,8 @@ test('Сценарии выхода из пати: до запуска, до/п�
   const [p1, p2] = makeUsers(['One', 'Two'])
   sTwo.users = [p1, p2]
   perform(sTwo, p1, 'test', { action: 'party', name: 'Двое' }, baseNow)
-  const codeTwo = view(sTwo, p1).team!.code!
+  const codeTwo = view(sTwo, p1, undefined, baseNow).team?.code
+  assert.ok(codeTwo, 'Party owner should see the active invitation')
   perform(sTwo, p2, 'test', { action: 'enter', code: codeTwo }, baseNow)
   const gcTwo = perform(
     sTwo,
@@ -469,7 +476,8 @@ test('Сценарии выхода из пати: до запуска, до/п�
   const [sa, sb, sc] = makeUsers(['SA', 'SB', 'SC'])
   sStrict.users = [sa, sb, sc]
   perform(sStrict, sa, 'test', { action: 'party', name: 'AllOrNothingExit' }, baseNow)
-  const codeStrict = view(sStrict, sa).team!.code!
+  const codeStrict = view(sStrict, sa, undefined, baseNow).team?.code
+  assert.ok(codeStrict, 'Party owner should see the active invitation')
   perform(sStrict, sb, 'test', { action: 'enter', code: codeStrict }, baseNow)
   perform(sStrict, sc, 'test', { action: 'enter', code: codeStrict }, baseNow)
   const gcStrict = perform(
@@ -501,7 +509,8 @@ test('Напоминание отстающим в пати ограничено
   const [a, b, c] = makeUsers(['NA', 'NB', 'NC'], todayNow)
   s.users = [a, b, c]
   perform(s, a, 'test', { action: 'party', name: 'NudgeParty' }, todayNow)
-  const code = view(s, a).team!.code!
+  const code = view(s, a, undefined, todayNow).team?.code
+  assert.ok(code, 'Party owner should see the active invitation')
   perform(s, b, 'test', { action: 'enter', code }, todayNow)
   perform(s, c, 'test', { action: 'enter', code }, todayNow)
   const gcId = perform(
