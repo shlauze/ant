@@ -1,3 +1,4 @@
+import { ProgressTrack } from './open-ui-patterns'
 import { AntArt } from './ant-art'
 import { AntParty, AntCommitment, AntCompleted, AntDeadline, AntStreak } from './ant-icons'
 import { nextActions, type NextAction } from './attention'
@@ -684,11 +685,7 @@ function Progress({ team }: { team: Team }) {
         </span>
         <b>{n ? Math.round((done / n) * 100) : 0}%</b>
       </div>
-      <div className="ticks">
-        {Array.from({ length: Math.min(n || 10, 40) }, (_, i) => (
-          <span key={i} className={i < Math.round((done / (n || 1)) * Math.min(n, 40)) ? 'full' : ''} />
-        ))}
-      </div>
+      <ProgressTrack current={done} target={n} label={tr('Выполнено')} />
     </div>
   )
 }
@@ -1155,6 +1152,7 @@ export function Party(props: Props) {
 }
 export function Statistics(props: Props) {
   const { d, now, open, go } = props
+  const [selectedDay, selectDay] = useState<string>()
   const [metric, setMetric] = useState<MetricKey>(() => lastMetric)
   const st = useMemo(() => stats(d.mine, d.me.reporting, now), [d.mine, d.me.reporting, now])
   const streak = d.features?.ff_streaks_v2 && d.streaks ? d.streaks.overall.current : st.streak
@@ -1335,17 +1333,32 @@ export function Statistics(props: Props) {
       </div>
     </section>
   )
+  const chartDays = days.map((day, i) => ({
+    key: dateKey(day, d.me.reporting),
+    date: calendarText(day, d.me.reporting, 'long'),
+    weekday: calendarText(day, d.me.reporting, 'weekday'),
+    count: counts[i],
+  }))
+  const chartDay = chartDays.find(({ key }) => key === selectedDay) ?? chartDays[6]
   const chartCard = (
     <section className="panel pad stack">
       <h2>{tr('Последние 7 дней')}</h2>
-      <p>{tr('Подтверждённые результаты')}</p>
-      <div className="chart">
-        {counts.map((n, i) => (
-          <div key={i}>
-            {n}
-            <i style={{ height: 4 + (n / maxCount) * 100 }} />
-            {calendarText(days[i], d.me.reporting, 'weekday')}
-          </div>
+      <p role="status" className="chartReadout">
+        {chartDay.date} · {tr('Подтверждённые результаты')}: <b>{chartDay.count}</b>
+      </p>
+      <div className="chart" role="group" aria-label={tr('Последние 7 дней')}>
+        {chartDays.map(({ key, date, weekday, count }) => (
+          <button
+            key={key}
+            type="button"
+            aria-label={`${date}: ${count}`}
+            aria-pressed={key === chartDay.key}
+            onClick={() => selectDay(key)}
+          >
+            <span aria-hidden="true">{count}</span>
+            <i aria-hidden="true" style={{ height: 4 + (count / maxCount) * 100 }} />
+            <span aria-hidden="true">{weekday}</span>
+          </button>
         ))}
       </div>
       <p>

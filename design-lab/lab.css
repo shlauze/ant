@@ -1,0 +1,61 @@
+.lab {
+  max-width: 1120px;
+  margin: auto;
+  padding: clamp(16px, 4vw, 48px);
+}
+.labHeader {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: start;
+  justify-content: space-between;
+  margin-bottom: 32px;
+}
+.labHeader h1 {
+  margin: 12px 0 4px;
+  font-size: clamp(26px, 4vw, 40px);
+}
+.labHeader p {
+  color: var(--sub);
+}
+.labBrand {
+  color: var(--green);
+  font-weight: 700;
+  font-size: 14px;
+}
+.labGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 16px;
+}
+.labGrid .panel {
+  min-width: 0;
+  margin: 0;
+  padding: 20px;
+}
+.labMetric {
+  font: 750 40px/1.2 var(--title);
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.labReference {
+  color: var(--green);
+  text-decoration: underline;
+  margin-top: auto;
+  font-size: 13px;
+}
+.labMilestones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.labMilestones button {
+  min-height: 44px;
+  padding-inline: 4px;
+  font-size: 13px;
+}
+.labMilestones button[aria-pressed='true'] {
+  border-color: var(--green);
+  background: var(--dim);
+  color: var(--green);
+}

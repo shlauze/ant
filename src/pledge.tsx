@@ -1,3 +1,4 @@
+import { PresetPicker, pledgePresets } from './open-ui-patterns'
 import { useState } from 'react'
 import {
   AntCompleted as CheckCircle2,
@@ -140,19 +141,13 @@ export function PledgeComposerSection({
             </select>
           </label>
           {!friends.length && <p>{tr('Сначала добавьте друга')}</p>}
-          <div className="pledgeActions" style={{ flexWrap: 'wrap' }}>
-            {[1000, 3000, 5000].map((n) => (
-              <button
-                type="button"
-                key={n}
-                aria-pressed={value.amountKzt === n}
-                className={value.amountKzt === n ? 'primary' : 'secondary'}
-                onClick={() => onChange({ ...value, amountKzt: n })}
-              >
-                {formatKzt(n)}
-              </button>
-            ))}
-          </div>
+          <PresetPicker
+            values={pledgePresets}
+            value={value.amountKzt}
+            label={tr('Цена слова')}
+            format={formatKzt}
+            onChange={(amountKzt) => onChange({ ...value, amountKzt })}
+          />
           <div className="pledgeAmount">
             <label>
               {tr('Сумма в тенге')}

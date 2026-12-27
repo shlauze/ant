@@ -179,6 +179,7 @@ function Options({ menu, close, children }: { menu: Menu; close: () => void; chi
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = ref.current!
+    const opener = document.activeElement
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) dialog.showModal()
     } else {
@@ -188,6 +189,7 @@ function Options({ menu, close, children }: { menu: Menu; close: () => void; chi
     return () => {
       if (dialog.open && typeof dialog.close === 'function') dialog.close()
       else dialog.removeAttribute('open')
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
     }
   }, [])
   return (

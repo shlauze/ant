@@ -1,4 +1,4 @@
-import { AntArt } from './ant-art'
+import { StreakProgress, MilestoneVisual } from './open-ui-patterns'
 import { useState } from 'react'
 import { Snowflake, Sparkles } from 'lucide-react'
 import { AntStreak as Flame } from './ant-icons'
@@ -33,12 +33,10 @@ export function StreakCard({ props }: { props: Props }) {
                   'Подтвердите обязательство или отметьтесь в челлендже сегодня, чтобы продолжить серию.',
                 )}
       </p>
+      {s.nextMilestone != null && (
+        <StreakProgress current={s.current} target={s.nextMilestone} label={tr('Следующая веха')} />
+      )}
       <div className="row" style={{ flexWrap: 'wrap' }}>
-        {s.nextMilestone && (
-          <small>
-            {tr('Следующая веха')}: {s.nextMilestone} {tr('дней')}
-          </small>
-        )}
         <small>
           <Snowflake size={14} />{' '}
           {s.weeklyFreezeAvailable
@@ -92,10 +90,7 @@ export function MilestoneCelebration({ props }: { props: Props }) {
   return (
     <Sheet title={tr('Новая веха')} close={dismiss}>
       <div className="empty stack">
-        <AntArt name="victory" />
-        <h3>
-          {milestone} {tr('дней подряд')}!
-        </h3>
+        <MilestoneVisual milestone={milestone} daysLabel={tr('дней подряд')} />
         <p>
           <Sparkles size={16} />{' '}
           {tr('Стабильные шаги формируют устойчивую привычку. Продолжайте в своём комфортном ритме.')}
