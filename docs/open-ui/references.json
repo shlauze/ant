@@ -1,0 +1,26 @@
+[
+  {
+    "code": "1551272824",
+    "app": "Amie",
+    "title": "Calendar view picker",
+    "tags": ["picker", "selection", "pledge", "amount", "tabs", "сумма"],
+    "adaptation": "Selected amount stays anchored; native pressed buttons work by touch and keyboard. No automatic submission.",
+    "component": "PresetPicker / src/pledge.tsx"
+  },
+  {
+    "code": "1961521810",
+    "app": "Bevel",
+    "title": "Energy bank indicator",
+    "tags": ["progress", "stats", "streak", "прогресс", "серия"],
+    "adaptation": "Show actual current streak toward next milestone with a stable bar and accessible numeric value.",
+    "component": "StreakProgress / src/streaks.tsx"
+  },
+  {
+    "code": "1867704791",
+    "app": "Duolingo",
+    "title": "100 day streak animation",
+    "tags": ["reward", "streak", "success", "achievement", "достижение"],
+    "adaptation": "Original ANT medal and milestone number enter briefly; primary button is usable immediately. Reduced motion disables entrance.",
+    "component": "MilestoneVisual / src/streaks.tsx"
+  }
+]

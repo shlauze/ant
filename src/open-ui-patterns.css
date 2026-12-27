@@ -1,0 +1,130 @@
+/* Original ANT treatments; inherited theme tokens support dark and light. */
+.antPresetPicker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(94px, 1fr));
+  gap: 6px;
+}
+.antPresetPicker .pledgePreset {
+  min-height: 44px;
+  position: relative;
+  border-radius: 12px;
+  padding: 4px 5px;
+  gap: 3px;
+  white-space: nowrap;
+}
+.antPresetPicker .pledgePreset.selected {
+  border-color: var(--green);
+  background: var(--dim);
+  color: var(--green);
+}
+.antPresetCheck {
+  visibility: hidden;
+}
+.antPresetPicker .selected .antPresetCheck {
+  visibility: visible;
+  animation: antCheckIn 180ms ease-out both;
+}
+@keyframes antCheckIn {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.antStreakProgress {
+  display: grid;
+  gap: 10px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+}
+.antProgressLabel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.antProgressLabel strong {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.antProgressTrack {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--line2);
+  overflow: hidden;
+}
+.antProgressTrack > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+  transition: width 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.antMilestoneVisual {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: 100%;
+}
+.antMilestoneMedal {
+  display: grid;
+  grid-template-columns: auto auto;
+  place-items: center;
+  max-width: 100%;
+  animation: antMedalIn 320ms ease-out both;
+}
+.antMilestoneMascot {
+  width: clamp(76px, 29vw, 120px);
+  height: auto;
+  pointer-events: none;
+}
+.antMilestoneNumber {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  font-size: 16px;
+  animation: antMilestoneIn 240ms ease-out both;
+}
+.antMilestoneNumber > span {
+  font: 750 52px/1 var(--title);
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes antMedalIn {
+  from {
+    transform: scale(0.86);
+    opacity: 0.35;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes antMilestoneIn {
+  from {
+    opacity: 0.55;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .antPresetCheck,
+  .antMilestoneMedal,
+  .antMilestoneNumber {
+    animation: none;
+  }
+  .antProgressTrack > span {
+    transition: none;
+  }
+}

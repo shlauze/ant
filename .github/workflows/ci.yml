@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, codex/ant-brand-icons]
 
 permissions:
   contents: read
@@ -71,6 +71,7 @@ jobs:
       - run: npm run build
       - run: npx playwright-core install --with-deps chromium
       - run: npm run test:ui
+      - run: npm run test:open-ui
       - uses: actions/upload-artifact@v4
         if: always()
         with:

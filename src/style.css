@@ -1609,22 +1609,33 @@ footer img {
   margin-right: auto;
 }
 .chart {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-evenly;
-  min-height: 180px;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  min-height: 160px;
+  gap: clamp(2px, 1vw, 8px);
   font-variant-numeric: tabular-nums;
 }
-.chart div {
-  width: 10%;
+.chart button {
   display: grid;
-  gap: 8px;
-  text-align: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 2px;
+  border-radius: 8px;
+  font-size: 12px;
 }
-.chart i {
+.chart button[aria-pressed='true'] {
+  background: var(--dim);
+  color: var(--green);
+}
+.chart button i {
+  width: min(100%, 28px);
+  margin-inline: auto;
   background: var(--green);
   border-radius: 9px;
+}
+.chartReadout {
+  min-height: 3em;
 }
 dialog {
   padding: 0;
